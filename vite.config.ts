@@ -5,7 +5,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { mdeServerPlugin } from './src/lib/vite-plugin-mde-server'
-import { assertSidecarHealthy } from './scripts/sidecar-health.mjs'
+import { waitForSidecarHealthy } from './scripts/sidecar-health.mjs'
 
 function parsePort(value: string | undefined, fallback: number): number {
   const port = Number.parseInt(value ?? '', 10)
@@ -71,7 +71,17 @@ export default defineConfig(async ({ mode, command }) => {
   const dbSidecarOrigin = env.MDE_DB_PROXY_ORIGIN
   if (command === 'serve') {
     if (!dbSidecarOrigin) throw new Error('MDE_DB_PROXY_ORIGIN must be configured')
-    await assertSidecarHealthy(dbSidecarOrigin)
+    // Retrying gate, not a single probe: a rejection here aborts config loading
+    // and kills the dev server, which `restart: unless-stopped` then turns into
+    // a crash loop. See waitForSidecarHealthy for the full rationale.
+    await waitForSidecarHealthy(dbSidecarOrigin, {
+      onRetry: ({ attempt, error }) => {
+        console.warn(
+          `[mde] db sidecar at ${dbSidecarOrigin} not ready ` +
+            `(attempt ${attempt}: ${error.message}); retrying…`,
+        )
+      },
+    })
   }
 
   return {

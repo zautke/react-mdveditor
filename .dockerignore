@@ -11,3 +11,10 @@ logs
 node_modules
 sidecar/.venv
 test-results
+
+# Timestamped .env snapshots. `.env` itself is deliberately NOT ignored: the
+# production bundle is built inside the image and vite's loadEnv reads
+# VITE_MDE_APP_ORIGIN / VITE_MDE_EXTRACT_PATH from it, so excluding it would
+# silently ship a differently-configured build. Stale backups have no such
+# role and must not be baked in.
+.env.backup-*
