@@ -20,12 +20,13 @@ export interface TabDragOverlayProps {
 function TabDragOverlay({ tab, triggerClassName, tabNameClassName, className }: TabDragOverlayProps) {
   return (
     <div
-      className={cn("shadow-[var(--tab-drag-shadow)] rounded-md opacity-90 pointer-events-none", className)}
+      className={cn("pointer-events-none scale-[1.03] opacity-95", className)}
       style={{ containerType: "inline-size" as React.CSSProperties["containerType"] }}
       aria-hidden="true"
     >
+      {/* Shadow lives on the trigger so it follows the variant's own silhouette (pill, trapezoid, …) */}
       <div
-        className={cn(triggerClassName, "w-full")}
+        className={cn(triggerClassName, "w-full shadow-[var(--tab-drag-shadow)]")}
         style={
           tab.color
             ? ({ "--tab-accent": tab.color } as React.CSSProperties)

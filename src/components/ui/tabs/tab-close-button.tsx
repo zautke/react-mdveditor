@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { forwardRef, useCallback } from "react"
-import { X } from "lucide-react"
+import { X } from "react-feather"
 
 import { cn } from "@/lib/utils"
 import { tabSystem } from "./tab-system.variants"
@@ -70,7 +70,7 @@ const TabCloseButton = forwardRef<HTMLSpanElement, TabCloseButtonProps>(
         )}
         aria-label={tabLabel ? `Close ${tabLabel} tab` : "Close tab"}
       >
-        <X className="h-3 w-3" />
+        <X size={12} strokeWidth={2.25} aria-hidden="true" />
       </span>
     )
   }

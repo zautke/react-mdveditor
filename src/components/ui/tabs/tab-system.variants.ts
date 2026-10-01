@@ -26,7 +26,9 @@ export const tabSystem = tv({
     ],
     tabName: "flex-1 flex items-center justify-center min-w-0",
     closeButton: [
-      "inline-flex items-center justify-center",
+      "relative inline-flex items-center justify-center",
+      // Extend the hit area to 24px without changing the 16px glyph box
+      "before:absolute before:-inset-1 before:content-['']",
       "text-[color:var(--tab-action-fg)] transition-[background,color,opacity]",
       "duration-[var(--tab-motion-duration)] ease-[var(--tab-motion-ease)]",
       "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[color:var(--tab-focus-ring)]",
@@ -39,13 +41,7 @@ export const tabSystem = tv({
       "hover:bg-[color:var(--tab-hover-bg)] hover:text-[color:var(--tab-active-text)]",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--tab-focus-ring)]",
     ],
-    scrollArrow: [
-      "inline-flex items-center justify-center h-full w-6",
-      "text-[color:var(--tab-action-fg)] transition-[background,color,opacity]",
-      "duration-[var(--tab-motion-duration)] ease-[var(--tab-motion-ease)]",
-      "hover:bg-[color:var(--tab-hover-bg)]",
-      "disabled:opacity-0 disabled:pointer-events-none",
-    ],
+    scrollArrow: "text-[color:var(--tab-action-fg)]",
     content: "flex-1 overflow-hidden",
     scrollContainer:
       "flex-1 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
@@ -158,9 +154,15 @@ export const tabSystem = tv({
     },
     closeVisibility: {
       always: { closeButton: "opacity-100" },
-      hover: { closeButton: "opacity-0 group-hover:opacity-100" },
+      // Browser-tab convention: active tab always shows close; others on
+      // hover. focus-within keeps the control visible for keyboard users.
+      hover: {
+        closeButton:
+          "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-data-[state=active]:opacity-100",
+      },
       "active-only": {
-        closeButton: "opacity-0 group-data-[state=active]:opacity-100",
+        closeButton:
+          "opacity-0 group-data-[state=active]:opacity-100 group-focus-within:opacity-100",
       },
     },
   },

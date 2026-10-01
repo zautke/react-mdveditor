@@ -203,7 +203,7 @@ function NewTabDropdown({
             exit={menuMotion.exit}
             transition={menuMotion.transition}
             className={cn(
-              "absolute z-50 min-w-[220px] origin-top-right rounded-lg border p-1 shadow-[var(--menu-shadow)]",
+              "absolute z-[var(--z-dropdown)] min-w-[220px] origin-top-right rounded-lg border p-1 shadow-[var(--menu-shadow)]",
               "bg-[color:var(--menu-bg)] border-[color:var(--menu-border)]",
               menuPositionClass,
               menuClassName
@@ -238,7 +238,7 @@ function NewTabDropdown({
                   icon={item.icon}
                   label={item.label}
                   position="left"
-                  gutter={10}
+                  gutter={8}
                   className="w-full"
                 />
               </Motion.button>

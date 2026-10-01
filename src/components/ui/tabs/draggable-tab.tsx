@@ -23,13 +23,17 @@ import type {
 
 // ── Animation configuration ─────────────────────────────────────────
 
-const ANIMATION_DISTANCE = 30
-const REDUCED_ANIMATION_DISTANCE = 12
+// Mirrors the CSS tokens --tab-motion-duration-standard (180ms) / -reduced (90ms)
+// and --tab-motion-ease-standard so JS and CSS motion read as one gesture.
+const TAB_EASE = [0.2, 0.8, 0.2, 1] as const
+const ANIMATION_DISTANCE = 16
+const REDUCED_ANIMATION_DISTANCE = 6
 
 const getTabAnimations = (orientation: TabOrientation, motion: TabMotion) => {
   const axis = orientation === "horizontal" ? "x" : "y"
-  const duration = motion === "none" ? 0 : motion === "reduced" ? 0.12 : 0.2
+  const duration = motion === "none" ? 0 : motion === "reduced" ? 0.09 : 0.18
   const distance = motion === "reduced" ? REDUCED_ANIMATION_DISTANCE : ANIMATION_DISTANCE
+  const scale = motion === "reduced" ? 1 : 0.92
 
   if (motion === "none") {
     return {
@@ -51,26 +55,20 @@ const getTabAnimations = (orientation: TabOrientation, motion: TabMotion) => {
   return {
     initial: {
       opacity: 0,
-      scale: 0.8,
+      scale,
       [axis]: distance,
     },
     animate: {
       opacity: 1,
       scale: 1,
       [axis]: 0,
-      transition: {
-        duration,
-        ease: [0.4, 0, 0.2, 1],
-      },
+      transition: { duration, ease: TAB_EASE },
     },
     exit: {
       opacity: 0,
-      scale: 0.8,
+      scale,
       [axis]: -distance,
-      transition: {
-        duration,
-        ease: [0.4, 0, 1, 1],
-      },
+      transition: { duration: duration * 0.75, ease: TAB_EASE },
     },
   }
 }
@@ -146,8 +144,8 @@ const DraggableTab = forwardRef<HTMLDivElement, DraggableTabProps>(
       // active drag — dnd-kit's CSS transforms handle displacement.
       animateLayoutChanges: disableLayoutDuringDrag,
       transition: {
-        duration: motion === "none" ? 0 : motion === "reduced" ? 120 : 200,
-        easing: "cubic-bezier(0.25, 1, 0.5, 1)",
+        duration: motion === "none" ? 0 : motion === "reduced" ? 90 : 180,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
       },
     })
 

@@ -87,10 +87,10 @@ export function TabName({ icon, label, iconColor, onRename, className }: TabName
       className={cn(
         // Take remaining space after close button, allow shrinking, center content
         "flex-1 flex items-center justify-center min-w-0",
-        // Responsive font: scales between 0.7rem → 0.875rem with container width
-        "text-[clamp(0.7rem,4cqi,0.875rem)]",
-        // Responsive horizontal padding: scales between 0.5rem → 1rem
-        "px-[clamp(0.5rem,3cqi,1rem)]",
+        // Responsive font: 12px floor (never below legible), reaches 14px at ~110px tab width
+        "text-[clamp(0.75rem,13cqi,0.875rem)]",
+        // Responsive horizontal padding: scales between 0.5rem → 0.75rem
+        "px-[clamp(0.5rem,6cqi,0.75rem)]",
         className,
       )}
     >

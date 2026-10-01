@@ -76,8 +76,12 @@ export interface TabSystemProps {
   /** Density token scope for trigger height and compact spacing. */
   density?: TabDensity
 
-  /** Motion policy for CSS transitions and tab enter/exit animation. */
+  /** Motion policy for CSS transitions and tab enter/exit animation.
+   *  "standard" is downgraded to "reduced" when the OS prefers reduced motion. */
   motion?: TabMotion
+
+  /** Accessible name for the tab list. Default: "Document tabs". */
+  listLabel?: string
 
   /** Array of tab items */
   tabs: TabItem[]
@@ -118,7 +122,7 @@ export interface TabSystemProps {
   /** Callback when tabs are reordered via drag-and-drop */
   onReorderTabs?: (tabIds: string[]) => void
 
-  /** Minimum tab width (CSS value). Default: '5rem' */
+  /** Minimum tab width (CSS value). Default: stylesheet `--tab-min-width` (7rem) */
   tabMinWidth?: string
 
   /** Maximum tab width (CSS value). Default: '15rem' */

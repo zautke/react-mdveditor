@@ -16,8 +16,14 @@ export interface UseTabOverflowReturn {
   scrollRight: () => void
 }
 
-export function useTabOverflow(): UseTabOverflowReturn {
+export interface UseTabOverflowOptions {
+  /** Animate arrow-button scrolling. Pass false under reduced motion. Default: true */
+  smooth?: boolean
+}
+
+export function useTabOverflow({ smooth = true }: UseTabOverflowOptions = {}): UseTabOverflowReturn {
   const containerRef = useRef<HTMLDivElement>(null)
+  const behavior: ScrollBehavior = smooth ? "smooth" : "auto"
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
 
@@ -57,12 +63,12 @@ export function useTabOverflow(): UseTabOverflowReturn {
   }, [updateOverflow])
 
   const scrollLeft = useCallback(() => {
-    containerRef.current?.scrollBy({ left: -200, behavior: "auto" })
-  }, [])
+    containerRef.current?.scrollBy({ left: -200, behavior })
+  }, [behavior])
 
   const scrollRight = useCallback(() => {
-    containerRef.current?.scrollBy({ left: 200, behavior: "auto" })
-  }, [])
+    containerRef.current?.scrollBy({ left: 200, behavior })
+  }, [behavior])
 
   return { containerRef, canScrollLeft, canScrollRight, scrollLeft, scrollRight }
 }

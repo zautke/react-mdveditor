@@ -3,7 +3,7 @@
 import * as React from "react"
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
-import { AnimatePresence, LayoutGroup } from "motion/react"
+import { AnimatePresence, LayoutGroup, useReducedMotion } from "motion/react"
 import {
   DndContext,
   DragOverlay,
@@ -43,7 +43,8 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
       variant = "underline",
       skin = "editor",
       density = "comfortable",
-      motion = "standard",
+      motion: motionProp = "standard",
+      listLabel = "Document tabs",
       tabs,
       activeTab,
       onTabChange,
@@ -68,6 +69,11 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
     },
     ref
   ) => {
+    // OS-level reduced-motion downgrades "standard" so Motion's JS
+    // animations follow the same policy the CSS tokens already honor.
+    const prefersReducedMotion = useReducedMotion()
+    const motion = motionProp === "standard" && prefersReducedMotion ? "reduced" : motionProp
+
     // ── Variant styles ─────────────────────────────────────────
     const styles = useMemo(
       () =>
@@ -145,7 +151,7 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
       canScrollRight,
       scrollLeft: doScrollLeft,
       scrollRight: doScrollRight,
-    } = useTabOverflow()
+    } = useTabOverflow({ smooth: motion === "standard" })
 
     useWheelScroll({
       containerRef: scrollContainerRef,
@@ -231,9 +237,11 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
     )
 
     // ── CSS custom properties for responsive sizing ────────────
+    // Only set when provided so the stylesheet defaults (:root
+    // --tab-min-width / --tab-max-width) remain the single source.
     const rootStyle = {
-      "--tab-min-width": tabMinWidth ?? "5rem",
-      "--tab-max-width": tabMaxWidth ?? "15rem",
+      ...(tabMinWidth ? { "--tab-min-width": tabMinWidth } : {}),
+      ...(tabMaxWidth ? { "--tab-max-width": tabMaxWidth } : {}),
     } as React.CSSProperties
 
     return (
@@ -269,7 +277,7 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
                   <TabsPrimitive.List
                     className={slot("list", cn(styles.list(), "w-max min-w-full"))}
                     style={{ position: "relative" }}
-                    aria-label="Document tabs"
+                    aria-label={listLabel}
                   >
                     <AnimatePresence mode="popLayout" initial={false}>
                       {tabs.map((tab) => (
@@ -317,20 +325,14 @@ const TabSystem = forwardRef<HTMLDivElement, TabSystemProps>(
               <ScrollArrow
                 direction="left"
                 onClick={doScrollLeft}
-                className={cn(
-                  styles.scrollArrow(),
-                  classNames?.scrollArrow,
-                  !canScrollLeft && "opacity-30 pointer-events-none"
-                )}
+                disabled={!canScrollLeft}
+                className={cn(styles.scrollArrow(), classNames?.scrollArrow)}
               />
               <ScrollArrow
                 direction="right"
                 onClick={doScrollRight}
-                className={cn(
-                  styles.scrollArrow(),
-                  classNames?.scrollArrow,
-                  !canScrollRight && "opacity-30 pointer-events-none"
-                )}
+                disabled={!canScrollRight}
+                className={cn(styles.scrollArrow(), classNames?.scrollArrow)}
               />
             </div>
           )}

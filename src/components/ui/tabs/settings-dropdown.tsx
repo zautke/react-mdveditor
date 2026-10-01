@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Settings, Check } from "lucide-react"
+import { Settings, Check } from "react-feather"
 
 import { cn } from "@/lib/utils"
 import type { TabVariant } from "./types"
@@ -130,19 +130,18 @@ export function SettingsDropdown({
         onClick={() => setIsOpen((prev) => !prev)}
         className={cn(
           "inline-flex items-center justify-center h-7 w-7 rounded-md",
-          "transition-all duration-150",
+          "transition-[background,color,transform] duration-[var(--duration-fast)] ease-[var(--ease-out)]",
           "hover:bg-accent hover:text-accent-foreground",
-          "hover:shadow-md hover:border-accent-foreground/30",
-          "active:scale-95 active:shadow-sm",
+          "active:scale-95",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          isOpen && "bg-accent text-accent-foreground shadow-sm"
+          isOpen && "bg-accent text-accent-foreground"
         )}
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-controls={isOpen ? menuId : undefined}
         aria-label="Tab system settings"
       >
-        <Settings className="h-4 w-4" aria-hidden="true" />
+        <Settings size={16} aria-hidden="true" />
       </button>
 
       <AnimatePresence>
@@ -156,8 +155,8 @@ export function SettingsDropdown({
             exit={{ opacity: 0, scale: 0.95, y: -4 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
             className={cn(
-              "absolute right-0 top-full mt-2 z-50 w-48 origin-top-right rounded-lg border shadow-md",
-              "bg-popover border-border p-1"
+              "absolute right-0 top-full mt-2 z-[var(--z-dropdown)] w-48 origin-top-right rounded-lg border shadow-[var(--menu-shadow)]",
+              "bg-[color:var(--menu-bg)] border-[color:var(--menu-border)] p-1"
             )}
             role="menu"
             aria-label="Select Tab Variant"
@@ -185,7 +184,7 @@ export function SettingsDropdown({
                   )}
                 >
                   <span>{item.label}</span>
-                  {isSelected && <Check className="h-3.5 w-3.5" />}
+                  {isSelected && <Check size={14} aria-hidden="true" />}
                 </motion.button>
               )
             })}
