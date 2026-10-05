@@ -273,7 +273,7 @@ importers:
 packages:
 
   '@abmex/ui@file:vendor/abmex-ui-0.5.0.tgz':
-    resolution: {integrity: sha512-WUilpz+KTxPm8lZY5FQ6ewEg9tg4w+FRGrVFu21lPSRyvIurXMd73MO8t7EzduAvIl0fXgDeN/XGBcucbwQcJA==, tarball: file:vendor/abmex-ui-0.5.0.tgz}
+    resolution: {integrity: sha512-JvQweyS3uNVtmTeFRENxfLnglmhb0znMYJ0UqEGIb7TnbEixumAZ1FVV8V1jaXwWCO7zRshh4QBoXke9JXLG/A==, tarball: file:vendor/abmex-ui-0.5.0.tgz}
     version: 0.5.0
     engines: {node: '>=18'}
     peerDependencies:
