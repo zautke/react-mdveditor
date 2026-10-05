@@ -232,7 +232,7 @@ function SharedPreview({
             borderRadius: '6px',
             color: '#dc2626',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -303,7 +303,7 @@ function DiagnosticsPanel({ diagnostics }: { diagnostics: readonly PreviewDiagno
             borderRadius: '6px',
             color: '#b91c1c',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -375,8 +375,7 @@ function ReactPreview({ content, documentId }: RendererProps) {
         <p
           style={{
             color: '#94a3b8',
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '0.9rem',
+            fontSize: '0.875rem',
             fontStyle: 'italic',
           }}
         >
@@ -406,7 +405,7 @@ function ReactPreview({ content, documentId }: RendererProps) {
           padding: '0.35rem 0.5rem',
           backgroundColor: '#f1f5f9',
           borderBottom: '1px solid #e2e8f0',
-          fontSize: '0.7rem',
+          fontSize: '0.75rem',
         }}
       >
         {/* Mode toggle */}
@@ -473,7 +472,7 @@ function ModeButton({
         borderRadius: '4px',
         border: 'none',
         cursor: 'pointer',
-        fontSize: '0.65rem',
+        fontSize: '0.75rem',
         fontWeight: active ? 600 : 400,
         backgroundColor: active ? '#3b82f6' : 'transparent',
         color: active ? '#ffffff' : '#64748b',
@@ -489,7 +488,7 @@ function BadgeLabel() {
   return (
     <span
       style={{
-        fontSize: '0.65rem',
+        fontSize: '0.75rem',
         fontWeight: 600,
         textTransform: 'uppercase',
         letterSpacing: '0.05em',

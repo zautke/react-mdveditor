@@ -83,7 +83,7 @@ function HtmlPreview({ content }: RendererProps) {
             position: 'absolute',
             top: '0.5rem',
             right: '0.5rem',
-            fontSize: '0.65rem',
+            fontSize: '0.75rem',
             fontWeight: 600,
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
@@ -99,8 +99,7 @@ function HtmlPreview({ content }: RendererProps) {
         <p
           style={{
             color: '#94a3b8',
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '0.9rem',
+            fontSize: '0.875rem',
             fontStyle: 'italic',
           }}
         >
@@ -127,7 +126,7 @@ function HtmlPreview({ content }: RendererProps) {
           position: 'absolute',
           top: '0.5rem',
           right: '0.5rem',
-          fontSize: '0.65rem',
+          fontSize: '0.75rem',
           fontWeight: 600,
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
