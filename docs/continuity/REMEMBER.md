@@ -2,6 +2,12 @@
 
 _Append-only durable facts, invariants, pitfalls. Dated entries._
 
+## 2026-10-05 — Dev container after merges
+
+- **Rebuild `frontend-dev` after any merge that adds dependencies.** compose watch syncs `./src` into a running container but its node_modules stay as built; new imports then fail with Vite `Failed to resolve import`. `pnpm docker:dev` uses `--build --force-recreate`.
+- Port 5250 listeners on Windows: `com.docker.backend.exe` (IPv4) and `wslrelay.exe` (::1) are both Docker Desktop forwarding to the dev container — not a second server. A host `pnpm dev` (`scripts/adagio-dev.mjs && vite`) also binds 5250 and blocks the container.
+- The dev TLS cert covers `adagio.local`; use `https://adagio.local:5250`, not `localhost`, in Chrome.
+
 ## 2026-10-05 — Repo hazards
 
 - **HEAD tracks `.claude` as a symlink to `/Users/luke/gdrive/mcp/.claude` (macOS).** On adagio it is a real directory (git shows ` D .claude`). Any `git stash`, `reset --hard`, `checkout -- .`, `restore .` replaces it with a dead link and deletes ~230 files. Recovery source: Windows shadow copies (`vssadmin list shadows`, mount via `mklink /d … \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\`).

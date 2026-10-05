@@ -2,6 +2,10 @@
 
 _Append-only reusable patterns and lessons. Dated entries._
 
+## 2026-10-05 — "Module not found" in a container: check which container first
+
+- The image was correct; the failing server was a stale container. Order that settled it in minutes: (1) is the dep declared + in the lockfile importer, (2) is it installed in the current image (`docker run --rm --entrypoint sh <image> -c 'ls node_modules/<pkg>'`), (3) does a fresh container on a spare port resolve it (`compose run -p <spare>:5250`), (4) who owns the port (`Get-NetTCPConnection` → process command lines, plus `ss -ltnp` as root inside the default WSL distro). Only then recreate.
+
 ## 2026-10-05 — Never stash in a tree you did not fully read
 
 - `git status` showed ` D .claude` all session; I treated it as noise. `git stash` "restores" every unstaged path to HEAD, and HEAD's version was a symlink, so a real directory was replaced. Before any command that rewrites the working tree, read every non-`??` status line and ask what HEAD's version of that path is. For A/B comparisons use `git worktree add <scratch> HEAD` — never stash.

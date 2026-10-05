@@ -1,10 +1,13 @@
 # CURRENT TASK STATE
 
-## RESUME HERE — 2026-10-05 (11:15): open items closed; HEAD `a59ab5a`, kit `b448e26`
+## RESUME HERE — 2026-10-05 (~12:00): dev stack up on :5250; all lanes pushed
 
-- Ctrl+K app-owned; lean `@abmex/ui/tabs`; docker image builds; Mermaid/theme select verified on dev container (:15253). PR #1 CLEAN.
-- `.claude` was destroyed by an accidental `git stash` at 10:42 and restored from the 03:03 shadow copy (230 files). NEVER `git stash`/`reset --hard`/`restore .` here: HEAD's `.claude` is a dead macOS symlink.
-- Another session is live in this repo (host `pnpm dev` on :5250; editing `expand-toggle-button.tsx` — not ours, leave unstaged).
+- mdeditor `feat/tabs-polish` @ `e7fb331` (pushed); PR #1 → main CLEAN/MERGEABLE.
+- Kit: wxt-prompt `feat/abmex-tabs` @ `b448e26` (pushed, no PR — consolidation decision 5); vendored as `vendor/abmex-ui-0.5.0.tgz`.
+- Dev stack: `mdeditor-frontend-dev-1` recreated fresh via `pnpm docker:dev` (compose watch running), healthy on :5250. Verified: localhost / 127.0.0.1 / [::1] / adagio.local all 200 and serve `src/lib/excalidraw-file.ts` with `@excalidraw/excalidraw` resolved; new Chrome tab at adagio.local:5250 — no Vite overlay, 33 tabs, Excalidraw module imports (5 exports).
+- User's old Chrome tab on :5250 was frozen (CDP timeout) — needs hard reload/close. Excalidraw doc rendering itself not opened (would create a live document).
+- Open: `ph-` prefix rename (waits for @abmex/themes extraction). Another session's uncommitted `src/components/ui/expand-toggle-button.tsx` — not ours, leave unstaged.
+- Hazards: never `git stash`/`reset --hard`/`restore .` here (HEAD `.claude` is a dead macOS symlink). Closing a tab deletes a live document. Host `pnpm dev` and the dev container both want :5250.
 
 ## Previous: regressions remediated, committed, pushed; PR #1 MERGEABLE
 

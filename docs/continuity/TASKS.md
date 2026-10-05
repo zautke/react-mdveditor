@@ -113,7 +113,8 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
 - [x] App fixes: light default + theme setting, preview scroll, tokens, React parity, reduced motion
 - [x] Harness retargeted; Playwright 7/1 skipped
 - [x] Docker dev image builds (`**/node_modules` in .dockerignore); verified on spare port 15253
-- [ ] Bring `mdeditor-frontend-dev-1` up on :5250 once the other session's host `pnpm dev` frees it
+- [x] `mdeditor-frontend-dev-1` up on :5250 (fresh `pnpm docker:dev`, 2026-10-05 ~12:00); Excalidraw resolves
+- [ ] Open an Excalidraw document in the browser once one exists (none in the live DB)
 - [x] Mermaid dark/light + Settings theme select verified in browser (dev container)
 - [x] Switcher Ctrl+K app-owned (kit `af16094`, app `0f425e3`)
 - [ ] `ph-` prefix rename when the @abmex/themes extraction lands

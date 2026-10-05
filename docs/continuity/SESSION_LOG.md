@@ -2,6 +2,12 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-05 (~11:30-12:00) — Excalidraw overlay on :5250; dev stack rebuilt
+
+- User screenshot: Vite `Failed to resolve import "@excalidraw/excalidraw" from src/lib/excalidraw-file.ts` at `/app/...` (container).
+- Dependency is declared (`package.json:29`), in the lockfile importer and installed in the new image; a spare-port run (15253) resolved it. Most likely cause (unverified — container gone): the old `mdeditor-frontend-dev-1`, built 9 days earlier without Excalidraw, kept receiving merged `src` via compose watch.
+- Per user: cleared :5250 (stopped compose watch, removed container → 0 listeners; `wslrelay`/WSL proxy entries were Docker Desktop forwarders for the same container), fresh `pnpm docker:dev`. All four loopback origins + adagio.local serve the module; new Chrome tab clean. Old tab frozen.
+
 ## 2026-10-05 (late morning) — open items closed; .claude incident
 
 - Kit `af16094` (consumer-owned Switcher shortcut, `./tabs` export), `b448e26` (aria-keyshortcuts regex had 0x08 bytes). App `0f425e3`, `a59ab5a`.
