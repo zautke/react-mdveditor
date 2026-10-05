@@ -2,6 +2,11 @@
 
 _Append-only reusable patterns and lessons. Dated entries._
 
+## 2026-10-05 — Never stash in a tree you did not fully read
+
+- `git status` showed ` D .claude` all session; I treated it as noise. `git stash` "restores" every unstaged path to HEAD, and HEAD's version was a symlink, so a real directory was replaced. Before any command that rewrites the working tree, read every non-`??` status line and ask what HEAD's version of that path is. For A/B comparisons use `git worktree add <scratch> HEAD` — never stash.
+- Windows keeps Volume Shadow Copies; `vssadmin list shadows` is the first recovery check for deleted untracked files.
+
 ## 2026-10-05 — An old test suite is the parity spec; run it in a real browser
 
 - main had already built an isolation harness + Playwright spec for the old tab system. Retargeting it to the new kit turned "41 findings from reading code" into executable acceptance, and the first real run exposed 4 bugs no reviewer or jsdom test saw (hydration, rename/drag key capture, ghost id clash, dead overflow effect). Before replacing a component, look for its existing e2e/unit tests on every branch (`git show origin/main:...`) and make them pass against the replacement.

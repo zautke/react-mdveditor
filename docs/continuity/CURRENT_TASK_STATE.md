@@ -1,6 +1,12 @@
 # CURRENT TASK STATE
 
-## RESUME HERE — 2026-10-05: regressions remediated, committed, pushed; PR #1 MERGEABLE
+## RESUME HERE — 2026-10-05 (11:15): open items closed; HEAD `a59ab5a`, kit `b448e26`
+
+- Ctrl+K app-owned; lean `@abmex/ui/tabs`; docker image builds; Mermaid/theme select verified on dev container (:15253). PR #1 CLEAN.
+- `.claude` was destroyed by an accidental `git stash` at 10:42 and restored from the 03:03 shadow copy (230 files). NEVER `git stash`/`reset --hard`/`restore .` here: HEAD's `.claude` is a dead macOS symlink.
+- Another session is live in this repo (host `pnpm dev` on :5250; editing `expand-toggle-button.tsx` — not ours, leave unstaged).
+
+## Previous: regressions remediated, committed, pushed; PR #1 MERGEABLE
 
 - mdeditor `feat/tabs-polish` @ `20c3aac` (pushed), PR #1 → main CLEAN/MERGEABLE. origin/main merged (`988527f`).
 - Kit: wxt-prompt `feat/abmex-tabs` @ `7fb00cc` (worktree `.worktrees/abmex-tabs`, based on PR #15 `633f3ea`), pushed, **no PR** (consolidation decision 5). `.env` `MDE_ABMEX_UI_PATH` points there; repack with `scripts/vendor-abmex-ui.{sh,ps1}`.

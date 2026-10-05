@@ -2,6 +2,12 @@
 
 _Append-only durable facts, invariants, pitfalls. Dated entries._
 
+## 2026-10-05 — Repo hazards
+
+- **HEAD tracks `.claude` as a symlink to `/Users/luke/gdrive/mcp/.claude` (macOS).** On adagio it is a real directory (git shows ` D .claude`). Any `git stash`, `reset --hard`, `checkout -- .`, `restore .` replaces it with a dead link and deletes ~230 files. Recovery source: Windows shadow copies (`vssadmin list shadows`, mount via `mklink /d … \?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\`).
+- **Tool input escapes:** a `` typed in a tool call can arrive as a backspace byte. Write regex word boundaries in generated files via `chr(92)+'b'` and scan with `grep -rlP '[]'`.
+- `.dockerignore` must use `**/node_modules`; the root-only pattern lets `COPY . .` clobber workspace installs.
+
 ## 2026-10-05 — Tab system / kit facts
 
 - **Closing a tab deletes the document in the shared db-sidecar.** Never exercise close against :5200/:5250/vite preview — use `apps/tabbar-harness`.

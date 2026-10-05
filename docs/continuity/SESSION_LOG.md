@@ -2,6 +2,12 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-05 (late morning) — open items closed; .claude incident
+
+- Kit `af16094` (consumer-owned Switcher shortcut, `./tabs` export), `b448e26` (aria-keyshortcuts regex had 0x08 bytes). App `0f425e3`, `a59ab5a`.
+- docker:dev: fixed `**/node_modules`; image builds; :5250 held by another session's host dev server, so verified via `compose run -p 15253:5250`.
+- Accidental `git stash --keep-index` wiped `.claude` (HEAD symlink); restored from shadow copy 03:03. kb incident updated.
+
 ## 2026-10-05 — Regression audit, incident, fix, merge, push
 
 - 3 Opus reviewers (enforced gate) found 41 regressions + 1 governance defect in the uncommitted Phosphor port; kb incident note + 5 entries in the root unattested-claims report.
