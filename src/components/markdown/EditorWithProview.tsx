@@ -1,8 +1,8 @@
 import { useState, useEffect, useId, DragEvent, memo, useRef, useCallback, createElement, useMemo, Suspense } from 'react'
 import { FilePlus2, Download, Settings2 } from 'lucide-react'
 import { ExpandToggleButton } from '@/components/ui/expand-toggle-button'
-import { Tabs, type SwitcherGroup, type SwitcherItem } from '@abmex/ui'
-import { SortableSheetList, SortableRail, SortableTab } from '@abmex/ui/components/tabs/Sortable'
+import { Tabs, matchesShortcut, type SwitcherGroup, type SwitcherItem } from '@abmex/ui/tabs'
+import { SortableSheetList, SortableRail, SortableTab } from '@abmex/ui/tabs/sortable'
 import { NewTabDropdown, type NewTabMenuItem } from '@braisenly/ui/new-tab-dropdown'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -22,6 +22,7 @@ import { isExcalidrawContentValid } from '@/lib/excalidraw-file'
 
 // ── ARIA: status announcement for preview updates ───────────────────
 const PREVIEW_DEBOUNCE_MS = 1500
+const SWITCHER_SHORTCUT = 'Ctrl+K'
 
 // ── Document model ──────────────────────────────────────────────────
 // `kind` links each document to a registered plugin via the registry.
@@ -333,6 +334,18 @@ function App() {
   const { settings, updateSettings } = useUserSettings()
   const tabOrientation = settings.tabOrientation
   const [railFilter, setRailFilter] = useState('')
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+
+  // App-owned shortcut: the kit Switcher binds no global keys.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchesShortcut(e, SWITCHER_SHORTCUT)) return
+      e.preventDefault()
+      setSwitcherOpen(open => !open)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // ── Persistence ─────────────────────────────────────────────────
   // Each effect is gated on `hydratedRef` — see the hydration effect below.
@@ -997,7 +1010,7 @@ function App() {
 
         <div className="flex-1 flex flex-col relative overflow-hidden">
           {!activeUsesCanvasLayout && (
-            <div className="absolute left-0 top-0 bottom-0 w-8 flex items-center justify-center bg-gradient-to-r from-foreground/[0.04] to-transparent z-10">
+            <div className="absolute left-0 top-0 bottom-0 w-16 flex items-center justify-center bg-gradient-to-r from-foreground/[0.04] to-transparent z-10">
               <ExpandToggleButton
                 isExpanded={isExpanded}
                 onClick={toggleExpanded}
@@ -1009,7 +1022,7 @@ function App() {
           {/* File toolbar + Tab System */}
           <div className={cn(
             "flex-1 flex flex-col overflow-hidden",
-            activeUsesCanvasLayout ? "pl-0" : "pl-8",
+            activeUsesCanvasLayout ? "pl-0" : "pl-16",
           )}>
             {/* File toolbar row — right-justified icon control panel */}
             <div
@@ -1018,7 +1031,14 @@ function App() {
               aria-orientation="horizontal"
               className="flex items-center justify-end gap-1 px-2 py-1.5 border-b border-border"
             >
-              <Tabs.Switcher groups={switcherGroups} value={activeDocId} onSelect={handleTabChange} />
+              <Tabs.Switcher
+                groups={switcherGroups}
+                value={activeDocId}
+                onSelect={handleTabChange}
+                shortcut={SWITCHER_SHORTCUT}
+                open={switcherOpen}
+                onOpenChange={setSwitcherOpen}
+              />
               <Tabs.OrientationToggle
                 value={tabOrientation}
                 onValueChange={(v) => updateSettings({ tabOrientation: v })}

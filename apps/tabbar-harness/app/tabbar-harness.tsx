@@ -2,8 +2,8 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { Braces, Code2, FileText, LayoutTemplate, Workflow } from "lucide-react"
-import { Tabs } from "@abmex/ui"
-import { SortableSheetList, SortableTab } from "@abmex/ui/components/tabs/Sortable"
+import { Tabs } from "@abmex/ui/tabs"
+import { SortableSheetList, SortableTab } from "@abmex/ui/tabs/sortable"
 import { NewTabDropdown, type NewTabMenuItem } from "@braisenly/ui/new-tab-dropdown"
 
 type HarnessKind = "markdown" | "mermaid" | "html" | "react"

@@ -13,7 +13,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
 import { X, Settings2, RotateCcw } from 'lucide-react'
-import { Tabs } from '@abmex/ui'
+import { Tabs } from '@abmex/ui/tabs'
 import { cn } from '@/lib/utils'
 import { useUserSettings } from '@/lib/user-settings'
 import { DEFAULT_SETTINGS } from '@/lib/user-settings-types'
