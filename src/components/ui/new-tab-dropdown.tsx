@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
-import { AnimatePresence, motion as Motion } from "motion/react"
+import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/react"
 import { ChevronDown, Plus } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -39,12 +39,15 @@ function NewTabDropdown({
   menuItems,
   newButtonClassName,
   orientation,
-  motion = "standard",
+  motion: motionProp = "standard",
   className,
   groupClassName,
   menuClassName,
   menuItemClassName,
 }: NewTabDropdownProps) {
+  const prefersReduced = useReducedMotion()
+  // Downgrade to reduced when the OS asks, as the old TabSystem did.
+  const motion = motionProp === "standard" && prefersReduced ? "reduced" : motionProp
   const menuId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const [activeMenuIndex, setActiveMenuIndex] = useState(0)

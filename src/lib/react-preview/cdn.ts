@@ -6,8 +6,11 @@
  * Isolated mode (import map + ESM script URLs).
  */
 
+import React from 'react'
+
 export const CDN_BASE = 'https://esm.sh'
-export const REACT_VERSION = '18.3.1'
+/** CDN packages and the isolated iframe pin React to the app's own copy. */
+export const REACT_VERSION = React.version
 
 /** Packages that CDN modules should NOT bundle (externalized via ?external=). */
 const EXTERNAL_PEERS = ['react', 'react-dom']
@@ -19,7 +22,7 @@ const EXTERNAL_PEERS = ['react', 'react-dom']
  * @param options.external - Peer deps to externalize (default: react, react-dom).
  *                           Externalized deps emit bare specifiers — requires an
  *                           import map (Isolated mode).
- * @param options.deps     - Pin peer dependency versions (e.g. ['react@18.3.1']).
+ * @param options.deps     - Pin peer dependency versions (e.g. [`react@${REACT_VERSION}`]).
  *                           Used in Shared mode to ensure CDN modules build against
  *                           the same React version as the app.
  */

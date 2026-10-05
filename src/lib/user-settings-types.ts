@@ -22,9 +22,12 @@ export interface UserSettings {
   urlDragAutoFetch: boolean
   /** Tab bar layout: horizontal sheets or the vertical index rail. */
   tabOrientation: 'horizontal' | 'vertical'
+  /** Colour theme; 'system' follows the OS. */
+  theme: 'light' | 'dark' | 'system'
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   urlDragAutoFetch: false,
   tabOrientation: 'horizontal',
+  theme: 'light',
 }

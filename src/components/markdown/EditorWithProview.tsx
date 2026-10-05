@@ -569,7 +569,7 @@ function App() {
         label: doc.title,
         kind: doc.kind,
         kindLabel: plugin.label,
-        icon: createElement(plugin.icon, { className: 'h-3.5 w-3.5 shrink-0' } as Record<string, unknown>),
+        icon: createElement(plugin.icon, { className: 'h-3.5 w-3.5 shrink-0', 'data-slot': 'icon', 'aria-hidden': true } as Record<string, unknown>),
         closable: documents.length > 1,
         color: plugin.tabColor,
       }
@@ -995,7 +995,7 @@ function App() {
 
         <div className="flex-1 flex flex-col relative overflow-hidden">
           {!activeUsesCanvasLayout && (
-            <div className="absolute left-0 top-0 bottom-0 w-8 flex items-center justify-center bg-gradient-to-r from-black/[0.02] to-transparent z-10">
+            <div className="absolute left-0 top-0 bottom-0 w-8 flex items-center justify-center bg-gradient-to-r from-foreground/[0.04] to-transparent z-10">
               <ExpandToggleButton
                 isExpanded={isExpanded}
                 onClick={toggleExpanded}

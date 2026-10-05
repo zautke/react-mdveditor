@@ -14,6 +14,7 @@
 @import "@abmex/ui/phosphor/adapters/shadcn.css";
 /* The kit ships Tailwind classes in its dist; Tailwind skips node_modules unless told. */
 @source "../../node_modules/@abmex/ui/dist";
+@source "../../design-system/ui/src";
 
 /* ── docdex bridge: non-colour tokens the app's CSS reads ─────────────── */
 :root {
@@ -575,3 +576,16 @@ code {
 }
 
 /* Mexican Menu Theme Styles (for MDRendererTW.tsx) */
+
+/* Honour the OS reduced-motion preference for every CSS transition and
+   animation (WCAG 2.3.3, technique C39). JS motion reads the same query. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

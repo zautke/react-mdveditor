@@ -130,6 +130,24 @@ function SettingsDialogBody({
 
       {/* Settings sections */}
       <div className="space-y-6">
+        <SettingsSection title="Appearance">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <label htmlFor="setting-theme" className="text-sm font-medium text-foreground">Theme</label>
+              <p className="text-xs text-muted-foreground">Light, dark, or follow the system setting.</p>
+            </div>
+            <select
+              id="setting-theme"
+              value={settings.theme}
+              onChange={(e) => updateSettings({ theme: e.target.value as UserSettings['theme'] })}
+              className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+            </select>
+          </div>
+        </SettingsSection>
         <SettingsSection title="URL Documents">
           <SettingRow
             id="setting-url-auto-fetch"

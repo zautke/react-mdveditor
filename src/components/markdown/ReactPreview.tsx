@@ -25,7 +25,7 @@ import {
 } from '@/lib/react-preview/compile'
 import { buildScope, defaultScope } from '@/lib/react-preview/scope'
 import { extractImportSpecifiers } from '@/lib/react-preview/import-parser'
-import { CDN_BASE, pinnedCdnUrl } from '@/lib/react-preview/cdn'
+import { CDN_BASE, REACT_VERSION, pinnedCdnUrl } from '@/lib/react-preview/cdn'
 import {
   getMode as getSessionMode,
   setMode as setSessionMode,
@@ -38,7 +38,6 @@ const MIN_HEIGHT = 200
 
 /** CDN base for loading React into the isolated iframe. */
 const REACT_CDN = 'https://esm.sh'
-const REACT_VERSION = '18.3.1'
 const SUCRASE_VERSION = '3.35.0'
 
 const BLOCKING_DIAGNOSTIC_CODES = new Set<PreviewDiagnosticCode>([
@@ -148,6 +147,7 @@ function buildIframeDoc(code: string, externalPackages: string[] = []): string {
   <script type="module">
     import React from '${REACT_CDN}/react@${REACT_VERSION}';
     import ReactDOM from '${REACT_CDN}/react-dom@${REACT_VERSION}';
+    import * as ReactDOMClient from '${REACT_CDN}/react-dom@${REACT_VERSION}/client';
     import * as ReactJsxRuntime from '${REACT_CDN}/react@${REACT_VERSION}/jsx-runtime';
     import { transform } from '${REACT_CDN}/sucrase@${SUCRASE_VERSION}';
 
@@ -169,6 +169,7 @@ ${externalLoader}
       const require = (mod) => {
         if (mod === 'react') return React;
         if (mod === 'react-dom') return ReactDOM;
+        if (mod === 'react-dom/client') return ReactDOMClient;
         if (mod === 'react/jsx-runtime') return ReactJsxRuntime;
         if (mod in externals) return externals[mod];
         // Deep import into a package that was loaded at its root, e.g.
@@ -195,7 +196,7 @@ ${externalLoader}
       );
 
       const Component = module.exports.default || module.exports;
-      const root = ReactDOM.createRoot(document.getElementById('root'));
+      const root = ReactDOMClient.createRoot(document.getElementById('root'));
 
       if (React.isValidElement(Component)) {
         root.render(Component);
@@ -326,10 +327,10 @@ function SharedPreview({
           style={{
             padding: '0.5rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            backgroundColor: 'var(--muted)',
+            border: '1px solid var(--border)',
             borderRadius: '6px',
-            color: '#475569',
+            color: 'var(--muted-foreground)',
             fontSize: '0.8rem',
           }}
         >
@@ -341,10 +342,10 @@ function SharedPreview({
           style={{
             padding: '0.75rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
+            backgroundColor: 'var(--ph-warning-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-warning) 40%, transparent)',
             borderRadius: '6px',
-            color: '#b45309',
+            color: 'var(--ph-warning-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             fontSize: '0.8rem',
             whiteSpace: 'pre-wrap',
@@ -359,10 +360,10 @@ function SharedPreview({
           style={{
             padding: '0.75rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
+            backgroundColor: 'var(--ph-danger-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-danger) 40%, transparent)',
             borderRadius: '6px',
-            color: '#dc2626',
+            color: 'var(--ph-danger-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
@@ -438,10 +439,10 @@ function DiagnosticsPanel({ diagnostics }: { diagnostics: readonly PreviewDiagno
           key={`${diagnostic.code}-${index}`}
           style={{
             padding: '0.75rem 1rem',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
+            backgroundColor: 'var(--ph-danger-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-danger) 40%, transparent)',
             borderRadius: '6px',
-            color: '#b91c1c',
+            color: 'var(--ph-danger-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
@@ -503,9 +504,9 @@ function ReactPreview({ content, documentId }: RendererProps) {
         style={{
           position: 'relative',
           minHeight: `${MIN_HEIGHT}px`,
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--border)',
           borderRadius: '8px',
-          backgroundColor: '#f8fafc',
+          backgroundColor: 'var(--muted)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -514,7 +515,7 @@ function ReactPreview({ content, documentId }: RendererProps) {
         <BadgeLabel />
         <p
           style={{
-            color: '#94a3b8',
+            color: 'var(--muted-foreground)',
             fontSize: '0.875rem',
             fontStyle: 'italic',
           }}
@@ -530,7 +531,7 @@ function ReactPreview({ content, documentId }: RendererProps) {
       style={{
         position: 'relative',
         minHeight: `${MIN_HEIGHT}px`,
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--border)',
         borderRadius: '8px',
         overflow: 'hidden',
         backgroundColor: '#ffffff',
@@ -543,8 +544,8 @@ function ReactPreview({ content, documentId }: RendererProps) {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0.35rem 0.5rem',
-          backgroundColor: '#f1f5f9',
-          borderBottom: '1px solid #e2e8f0',
+          backgroundColor: 'var(--muted)',
+          borderBottom: '1px solid var(--border)',
           fontSize: '0.75rem',
         }}
       >
@@ -614,8 +615,8 @@ function ModeButton({
         cursor: 'pointer',
         fontSize: '0.75rem',
         fontWeight: active ? 600 : 400,
-        backgroundColor: active ? '#3b82f6' : 'transparent',
-        color: active ? '#ffffff' : '#64748b',
+        backgroundColor: active ? 'var(--primary)' : 'transparent',
+        color: active ? 'var(--primary-foreground)' : 'var(--muted-foreground)',
         transition: 'all 0.15s ease',
       }}
     >
@@ -632,8 +633,8 @@ function BadgeLabel() {
         fontWeight: 600,
         textTransform: 'uppercase',
         letterSpacing: '0.05em',
-        color: '#64748b',
-        backgroundColor: '#e2e8f0',
+        color: 'var(--muted-foreground)',
+        backgroundColor: 'var(--secondary)',
         padding: '0.15rem 0.5rem',
         borderRadius: '4px',
         lineHeight: 1.4,
