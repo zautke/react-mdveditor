@@ -86,5 +86,5 @@ services:
       retries: 3
       start_period: 5s
     ports:
-      - "127.0.0.1:${MDE_DB_SIDECAR_PORT}:${MDE_DB_SIDECAR_INTERNAL_PORT}"
+      - "0.0.0.0:${MDE_DB_SIDECAR_PORT}:${MDE_DB_SIDECAR_INTERNAL_PORT}"
     restart: unless-stopped
