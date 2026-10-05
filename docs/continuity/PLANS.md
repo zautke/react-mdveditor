@@ -42,7 +42,7 @@ phase notes below.
     Rendered-document ramp; see DESIGN.md.
 4b. **Tab-bar visual replacement** — DONE in working tree (2026-10-04): B Sheets + D Rail
     with toggle, C Switcher as toolbar caret, all as `@abmex/ui` `Tabs` parts. Uncommitted.
-4c. **Phosphor port** — IN PROGRESS. Done: React 19.2, stylesheet on the shadcn adapter,
+4c. **Phosphor port** — remediated 2026-10-05 (see TASKS); was IN PROGRESS. Done: React 19.2, stylesheet on the shadcn adapter,
     kit vendored (`vendor/abmex-ui-0.5.0.tgz`), tabs wired. Open: docker rebuild verify,
     Step 4 colour sweep, theme switch, commits in both repos. See TASKS.md.
 5. **CI** — deferred by decision ("tag for downstream"); all 49 tests are

@@ -105,6 +105,19 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
       A stale `design-system/ui/dist` made `tsc` report `onRenameTab` missing
       from source that declares it. `apps/tabbar-harness` already does this
 
+## Phosphor port — remediation (2026-10-05)
+
+- [x] 3-reviewer regression audit; kb incident + root unattested-claims entries
+- [x] Commit, push, PR #1 updated; origin/main merged (PR CLEAN)
+- [x] Kit parity fixes on wxt-prompt `feat/abmex-tabs` (pushed, no PR)
+- [x] App fixes: light default + theme setting, preview scroll, tokens, React parity, reduced motion
+- [x] Harness retargeted; Playwright 7/1 skipped
+- [ ] `pnpm docker:dev` rebuild with vendored tarball; verify :5250
+- [ ] Browser-check Mermaid in dark and the Settings theme select
+- [ ] Switcher Ctrl+K → consumer binding (export spec §3.1)
+- [ ] `ph-` prefix rename when the @abmex/themes extraction lands
+- [ ] Root-barrel dev bloat (`@abmex/ui` index pulls chat/HeroUI)
+
 ## Phosphor port (2026-10-04)
 
 - [x] Locate org DS SSoT: Phosphor / `@abmex/ui` (wxt-prompt phosphor worktree).

@@ -2,6 +2,11 @@
 
 _Append-only reusable patterns and lessons. Dated entries._
 
+## 2026-10-05 — An old test suite is the parity spec; run it in a real browser
+
+- main had already built an isolation harness + Playwright spec for the old tab system. Retargeting it to the new kit turned "41 findings from reading code" into executable acceptance, and the first real run exposed 4 bugs no reviewer or jsdom test saw (hydration, rename/drag key capture, ghost id clash, dead overflow effect). Before replacing a component, look for its existing e2e/unit tests on every branch (`git show origin/main:...`) and make them pass against the replacement.
+- When a mount-only effect "should" work but state never updates, re-run the effect by hand from the fiber (`memoizedState` chain → `inst.destroy(); create()`) to split "listener logic wrong" from "listener bound to the wrong lifecycle". Fix lifecycle-bound DOM listeners with React 19 callback refs that return cleanup.
+
 ## 2026-10-04 — "Where is the design system" is a cross-repo question
 
 - `grep -ri phosphor` in the consuming repo found only icon-catalog noise. The real

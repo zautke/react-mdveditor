@@ -1,5 +1,15 @@
 # CURRENT TASK STATE
 
+## RESUME HERE — 2026-10-05: regressions remediated, committed, pushed; PR #1 MERGEABLE
+
+- mdeditor `feat/tabs-polish` @ `20c3aac` (pushed), PR #1 → main CLEAN/MERGEABLE. origin/main merged (`988527f`).
+- Kit: wxt-prompt `feat/abmex-tabs` @ `7fb00cc` (worktree `.worktrees/abmex-tabs`, based on PR #15 `633f3ea`), pushed, **no PR** (consolidation decision 5). `.env` `MDE_ABMEX_UI_PATH` points there; repack with `scripts/vendor-abmex-ui.{sh,ps1}`.
+- Incident + per-item remediation ledger: kb `projects/mdeditor/incidents/incident-docdex-phosphor-port-functionality-loss-2026-10-05`.
+- Verified: harness Playwright 7 passed / 1 skipped; docdex prod build in Chrome (light default, dark flip, preview scroll, arrows, wheel, rail, 0 errors); tsc -b 0, eslint 0, tests 70/70.
+- Open: docker:dev rebuild with tarball; Mermaid dark + Settings theme select not clicked in browser; Switcher global Ctrl+K vs spec; `ph-` prefix rename (decision 2); root-barrel dev bloat. Old skins/variants intentionally not restored (new design).
+- Do NOT test tab close against the live sidecar — it deletes real documents.
+
+
 ## RESUME HERE — 2026-10-04 (night): Phosphor tab system built in the org kit and wired into docdex; UNCOMMITTED in two repos
 
 - **Org design system SSoT = Phosphor**, kit `@abmex/ui` in

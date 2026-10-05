@@ -2,6 +2,14 @@
 
 _Append-only durable facts, invariants, pitfalls. Dated entries._
 
+## 2026-10-05 — Tab system / kit facts
+
+- **Closing a tab deletes the document in the shared db-sidecar.** Never exercise close against :5200/:5250/vite preview — use `apps/tabbar-harness`.
+- `apps/tabbar-harness` (Next.js + Playwright, system Chrome, port from its `.env` `TABBAR_HARNESS_PORT`) is the parity suite for the kit tabs: `pnpm --filter @braisenly/tabbar-harness test:e2e` after a repack.
+- dnd-kit under SSR needs a stable `DndContext id` (global DndDescribedBy counter).
+- A background Chrome tab throttles smooth scroll and times out screenshots — assert with JS after a wait, or bring the tab forward.
+- design-system/ui (`@braisenly/ui`) now exports `./new-tab-dropdown`, `./code-block`, `./utils`; its dts build needs React 19 types.
+
 ## 2026-10-04 — Phosphor / @abmex/ui consumption
 
 - **Org design system = Phosphor**; SSoT values in `palette.py` in the wxt-prompt phosphor

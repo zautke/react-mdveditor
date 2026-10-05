@@ -2,6 +2,13 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-05 — Regression audit, incident, fix, merge, push
+
+- 3 Opus reviewers (enforced gate) found 41 regressions + 1 governance defect in the uncommitted Phosphor port; kb incident note + 5 entries in the root unattested-claims report.
+- Committed in 4 groups, pushed, updated PR #1. User: keep the new, fix it; kit on new branch off PR #15; light default + switch; merge main.
+- 2 Opus kit agents fixed Tabs.tsx (15 items) and Sortable.tsx (7 items) in 14 and 4 measured minutes. Inline: merge of main (tab-system extraction dropped, Excalidraw/onContentChange kept), theme infra, preview tokens, React CDN parity, reduced motion, deps cleanup, vendor scripts, NewTabDropdown → `@braisenly/ui/new-tab-dropdown`, harness retarget.
+- Real-browser runs found 4 bugs static review missed (SSR dnd id, rename-Enter drag, ghost duplicate id, arrows never shown) — all fixed.
+
 ## 2026-10-04 (night) — Phosphor: tab system in the org kit, docdex ported
 
 - User picked B + D with a toggle, C as a toolbar caret; then redirected: build it in the
