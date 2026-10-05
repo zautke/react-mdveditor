@@ -7,7 +7,15 @@ import { ChevronDown, Plus } from "react-feather"
 
 import { cn } from "@/lib/utils"
 import { IconLabel } from "@/components/ui/icon-label"
-import type { TabOrientation, NewTabMenuItem, TabMotion } from "./types"
+export type TabOrientation = "horizontal" | "vertical"
+export type TabMotion = "standard" | "reduced" | "none"
+export interface NewTabMenuItem {
+  id: string
+  label: string
+  icon: React.ReactNode
+  onSelect: () => void
+  disabled?: boolean
+}
 
 // ── NewTabDropdown ──────────────────────────────────────────────────
 // Split button: left side creates default new tab, right side opens a
@@ -157,7 +165,7 @@ function NewTabDropdown({
     <div ref={containerRef} className={cn("relative", className)}>
       <div
         className={cn(
-          "inline-flex overflow-hidden rounded-md border border-[color:var(--tabs-bar-border)] bg-[color:var(--tab-bg)]",
+          "inline-flex overflow-hidden rounded-md border border-[color:var(--ph-border)] bg-[color:var(--ph-surface)]",
           orientation === "vertical" ? "w-full" : "",
           groupClassName
         )}
@@ -180,7 +188,7 @@ function NewTabDropdown({
           onClick={() => setIsOpen((prev) => !prev)}
           className={cn(
             newButtonClassName,
-            "app-icon-button-segment-right rounded-none rounded-r-md border-l border-[color:var(--tabs-bar-border)]",
+            "app-icon-button-segment-right rounded-none rounded-r-md border-l border-[color:var(--ph-border)]",
             orientation === "vertical" ? "flex-1" : ""
           )}
           aria-haspopup="menu"
@@ -203,8 +211,8 @@ function NewTabDropdown({
             exit={menuMotion.exit}
             transition={menuMotion.transition}
             className={cn(
-              "absolute z-[var(--z-dropdown)] min-w-[220px] origin-top-right rounded-lg border p-1 shadow-[var(--menu-shadow)]",
-              "bg-[color:var(--menu-bg)] border-[color:var(--menu-border)]",
+              "absolute z-[var(--z-dropdown)] min-w-[220px] origin-top-right rounded-lg border p-1 shadow-[var(--ph-shadow-overlay)]",
+              "bg-[color:var(--ph-overlay)] border-[color:var(--ph-border)]",
               menuPositionClass,
               menuClassName
             )}
@@ -228,9 +236,9 @@ function NewTabDropdown({
                   delay: motion === "standard" ? 0.04 + index * 0.03 : 0,
                 }}
                 className={cn(
-                  "flex w-full items-center rounded-md px-3 py-2 text-sm text-[color:var(--tab-active-text)] transition-colors duration-[var(--tab-motion-duration)] ease-[var(--tab-motion-ease)]",
-                  "hover:bg-[color:var(--tab-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--tab-focus-ring)]",
-                  "disabled:pointer-events-none disabled:text-[color:var(--tab-disabled-text)] disabled:opacity-100",
+                  "flex w-full items-center rounded-md px-3 py-2 text-sm text-[color:var(--ph-fg-strong)] transition-colors duration-[var(--ph-duration)] ease-[var(--ph-ease)]",
+                  "hover:bg-[color:var(--ph-surface-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ph-focus)]",
+                  "disabled:pointer-events-none disabled:text-[color:var(--ph-fg-disabled)] disabled:opacity-100",
                   menuItemClassName
                 )}
               >

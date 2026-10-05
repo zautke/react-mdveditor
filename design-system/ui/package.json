@@ -3,11 +3,6 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
-    "./tab-system": {
-      "types": "./dist/tab-system.d.ts",
-      "import": "./dist/tab-system.js",
-      "require": "./dist/tab-system.cjs"
-    },
     "./code-block": {
       "types": "./dist/code-block.d.ts",
       "import": "./dist/code-block.js",

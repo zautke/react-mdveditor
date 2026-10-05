@@ -93,6 +93,8 @@ export default defineConfig(async ({ mode, command }) => {
       mdeServerPlugin(),
     ],
     resolve: {
+      // The linked @abmex/ui kit carries its own react copy; two Reacts = null dispatcher.
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime'],
       alias: {
         '@': path.resolve(__dirname, './src'),
       },

@@ -1,7 +1,9 @@
 import { useState, useEffect, useId, DragEvent, memo, useRef, useCallback, createElement, useMemo, Suspense } from 'react'
 import { FilePlus2, Download, Settings2 } from 'lucide-react'
 import { ExpandToggleButton } from '@/components/ui/expand-toggle-button'
-import { TabSystem, TabContent } from '@/components/ui/tabs'
+import { Tabs, type SwitcherGroup, type SwitcherItem } from '@abmex/ui'
+import { SortableSheetList, SortableRail, SortableTab } from '@abmex/ui/components/tabs/Sortable'
+import { NewTabDropdown, type NewTabMenuItem } from '@/components/ui/new-tab-dropdown'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -15,7 +17,6 @@ import { PersistenceStatus } from '@/components/ui/persistence-status'
 import { useUserSettings } from '@/lib/user-settings'
 import { fetchUrlContent } from '@/lib/url-fetch'
 import type { FetchUrlResult } from '@/lib/url-fetch'
-import type { TabItem, NewTabMenuItem } from '@/components/ui/tabs/types'
 
 // ── ARIA: status announcement for preview updates ───────────────────
 const PREVIEW_DEBOUNCE_MS = 1500
@@ -151,7 +152,7 @@ const InputPane = memo(({
         className={cn(
           "w-full h-[calc(100%-3rem)] p-2",
           "border border-input rounded-md",
-          "font-mono text-sm",
+          "font-mono text-sm leading-relaxed caret-primary",
           "bg-background text-foreground",
           "resize-none",
           "focus:outline-none focus:ring-2 focus:ring-ring"
@@ -312,7 +313,9 @@ function App() {
   const placeholderIdRef = useRef<string | null>(null)
 
   // ── User settings ───────────────────────────────────────────────
-  const { settings } = useUserSettings()
+  const { settings, updateSettings } = useUserSettings()
+  const tabOrientation = settings.tabOrientation
+  const [railFilter, setRailFilter] = useState('')
 
   // ── Persistence ─────────────────────────────────────────────────
   // Each effect is gated on `hydratedRef` — see the hydration effect below.
@@ -507,13 +510,15 @@ function App() {
   // don't recreate tab items — only id/title/kind/count changes matter for tabs.
   const docMetaKey = documents.map(d => `${d.id}\0${d.title}\0${d.kind}`).join('\n')
 
-  const tabs: TabItem[] = useMemo(() =>
+  const tabs = useMemo(() =>
     documents.map(doc => {
       const plugin = documentTypeRegistry.get(doc.kind)
       return {
         id: doc.id,
         label: doc.title,
-        icon: createElement(plugin.icon, { className: 'h-3.5 w-3.5' } as Record<string, unknown>),
+        kind: doc.kind,
+        kindLabel: plugin.label,
+        icon: createElement(plugin.icon, { className: 'h-3.5 w-3.5 shrink-0' } as Record<string, unknown>),
         closable: documents.length > 1,
         color: plugin.tabColor,
       }
@@ -521,6 +526,31 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [docMetaKey]
   )
+
+  // Short kind codes for the sheet chip; 176px tabs cannot afford the full label.
+  const KIND_CODE: Record<string, string> = { markdown: 'MD', mermaid: 'MMD', graphviz: 'DOT', json: 'JSON', html: 'HTML', react: 'TSX', url: 'URL' }
+
+  const tabIds = useMemo(() => tabs.map(t => t.id), [tabs])
+
+  // Switcher groups: Markdown / Diagrams / Data & web, derived from the plugin kind.
+  const switcherGroups: SwitcherGroup[] = useMemo(() => {
+    const groupOf = (kind: string) =>
+      kind === 'markdown' ? 'Markdown' : kind === 'mermaid' || kind === 'graphviz' ? 'Diagrams' : 'Data & web'
+    const buckets = new Map<string, SwitcherItem[]>()
+    for (const t of tabs) {
+      const g = groupOf(t.kind)
+      if (!buckets.has(g)) buckets.set(g, [])
+      buckets.get(g)!.push({ value: t.id, label: t.label, meta: t.kindLabel, color: t.color })
+    }
+    return ['Markdown', 'Diagrams', 'Data & web']
+      .filter(g => buckets.has(g))
+      .map(label => ({ label, items: buckets.get(label)! }))
+  }, [tabs])
+
+  const railTabs = useMemo(() => {
+    const q = railFilter.trim().toLowerCase()
+    return q ? tabs.filter(t => t.label.toLowerCase().includes(q) || t.kindLabel.toLowerCase().includes(q)) : tabs
+  }, [tabs, railFilter])
 
   // New-tab dropdown menu — one item per registered document type.
   // Memoized because the registry is static and handleNewTab is fully stable ([] deps).
@@ -835,7 +865,7 @@ function App() {
   const editorId = useId()
   const previewStatusId = `${editorId}-preview-status`
   const [previewStatus, setPreviewStatus] = useState('')
-  const previewDebounceRef = useRef<ReturnType<typeof setTimeout>>()
+  const previewDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   // Announce preview updates after a pause in typing
   useEffect(() => {
@@ -849,6 +879,25 @@ function App() {
   }, [activeContent])
 
   // ── Render ──────────────────────────────────────────────────────
+
+  const newTabControl = (
+    <NewTabDropdown
+      onNewTab={() => handleNewTab('markdown')}
+      menuItems={newTabMenuItems}
+      newButtonClassName="app-icon-button app-icon-button-segment"
+      orientation={tabOrientation}
+    />
+  )
+
+              const renderTab = (t: typeof tabs[number], rail: boolean) => (
+                <SortableTab key={t.id} value={t.id} color={t.color}>
+                  {t.icon}
+                  <Tabs.Tab.Label onRename={(name) => handleRenameTab(t.id, name)}>{t.label}</Tabs.Tab.Label>
+                  {!rail && <Tabs.Tab.Chip>{KIND_CODE[t.kind] ?? t.kind}</Tabs.Tab.Chip>}
+                  {t.closable && <Tabs.Tab.Close onClose={() => handleDeleteTab(t.id)} />}
+                  {rail && <Tabs.Tab.Meta>{t.kindLabel}</Tabs.Tab.Meta>}
+                </SortableTab>
+              )
 
   return (
     <main
@@ -903,6 +952,12 @@ function App() {
               aria-orientation="horizontal"
               className="flex items-center justify-end gap-1 px-2 py-1.5 border-b border-border"
             >
+              <Tabs.Switcher groups={switcherGroups} value={activeDocId} onSelect={handleTabChange} />
+              <Tabs.OrientationToggle
+                value={tabOrientation}
+                onValueChange={(v) => updateSettings({ tabOrientation: v })}
+                className="mr-1"
+              />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -961,28 +1016,38 @@ function App() {
               </Tooltip>
             </div>
 
-            <TabSystem
-              tabs={tabs}
-              activeTab={activeDocId}
-              onTabChange={handleTabChange}
-              onNewTab={() => handleNewTab('markdown')}
-              newTabMenuItems={newTabMenuItems}
-              onDeleteTab={handleDeleteTab}
-              onRenameTab={handleRenameTab}
-              onReorderTabs={handleReorderTabs}
-              variant="capsule"
-              skin="editor"
-              density="compact"
-              showNewButton
-              showCloseButtons
-              className="flex-1"
+            <Tabs
+              value={activeDocId}
+              onValueChange={handleTabChange}
+              orientation={tabOrientation}
+              className={cn('flex-1 min-h-0 flex', tabOrientation === 'horizontal' ? 'flex-col' : 'flex-row')}
             >
-              {documents.map(doc => (
-                <TabContent key={doc.id} value={doc.id}>
-                  <RenderPane content={doc.content} kind={doc.kind} documentId={doc.id} />
-                </TabContent>
-              ))}
-            </TabSystem>
+              {tabOrientation === 'horizontal' ? (
+                <SortableSheetList items={tabIds} onReorder={handleReorderTabs} aria-label="Document tabs" after={newTabControl}>
+                  {tabs.map(t => renderTab(t, false))}
+                </SortableSheetList>
+              ) : (
+                <SortableRail
+                  items={tabIds}
+                  onReorder={handleReorderTabs}
+                  aria-label="Document tabs"
+                  filter={railFilter}
+                  onFilterChange={setRailFilter}
+                  after={newTabControl}
+                >
+                  <Tabs.RailGroup label="Open" meta={String(tabs.length)}>
+                    {railTabs.map(t => renderTab(t, true))}
+                  </Tabs.RailGroup>
+                </SortableRail>
+              )}
+              <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
+                {documents.map(doc => (
+                  <Tabs.Panel key={doc.id} value={doc.id} keepMounted={false} className="h-full">
+                    <RenderPane content={doc.content} kind={doc.kind} documentId={doc.id} />
+                  </Tabs.Panel>
+                ))}
+              </div>
+            </Tabs>
           </div>
         </div>
       </div>

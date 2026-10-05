@@ -20,8 +20,11 @@ export interface UserSettings {
    * On fetch failure, the modal opens with the URL pre-filled.
    */
   urlDragAutoFetch: boolean
+  /** Tab bar layout: horizontal sheets or the vertical index rail. */
+  tabOrientation: 'horizontal' | 'vertical'
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   urlDragAutoFetch: false,
+  tabOrientation: 'horizontal',
 }

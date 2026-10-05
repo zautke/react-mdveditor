@@ -13,6 +13,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
 import { X, Settings2, RotateCcw } from 'lucide-react'
+import { Tabs } from '@abmex/ui'
 import { cn } from '@/lib/utils'
 import { useUserSettings } from '@/lib/user-settings'
 import { DEFAULT_SETTINGS } from '@/lib/user-settings-types'
@@ -137,6 +138,15 @@ function SettingsDialogBody({
             checked={settings.urlDragAutoFetch}
             onCheckedChange={toggle('urlDragAutoFetch')}
           />
+        </SettingsSection>
+        <SettingsSection title="Tabs">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">Tab bar layout</p>
+              <p className="text-xs text-muted-foreground">Sheets across the top, or an index rail down the side.</p>
+            </div>
+            <Tabs.OrientationToggle value={settings.tabOrientation} onValueChange={(v) => updateSettings({ tabOrientation: v })} />
+          </div>
         </SettingsSection>
       </div>
 

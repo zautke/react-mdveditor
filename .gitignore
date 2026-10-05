@@ -37,3 +37,4 @@ docker/dev-https/
 
 # Local development TLS material
 certs/dev/**
+*.tsbuildinfo

@@ -95,4 +95,6 @@ services:
         - action: rebuild
           path: ./pnpm-lock.yaml
         - action: rebuild
+          path: ./vendor
+        - action: rebuild
           path: ./Dockerfile

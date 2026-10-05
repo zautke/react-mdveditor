@@ -20,6 +20,9 @@ RUN corepack enable
 # --frozen-lockfile fails on a missing importer.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY design-system/ui/package.json design-system/ui/package.json
+# Phosphor kit (@abmex/ui) is consumed as a packed tarball so the image build
+# never reaches outside this context; repack from MDE_ABMEX_UI_PATH on a bump.
+COPY vendor vendor
 
 # BuildKit cache mount over the pnpm store. The store itself is NOT baked into
 # the layer — it is reattached on each build — so a lockfile change re-links
