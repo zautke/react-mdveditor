@@ -2,6 +2,61 @@
 
 _Append-only durable facts, invariants, pitfalls. Dated entries._
 
+## 2026-10-04 — Phosphor / @abmex/ui consumption
+
+- **Org design system = Phosphor**; SSoT values in `palette.py` in the wxt-prompt phosphor
+  worktree; never hand-edit `phosphor.*.css`. docdex DESIGN.md is a pointer, not a palette.
+- **A `link:` to a sibling repo breaks the Docker build** (outside context). Consume the kit
+  as `vendor/abmex-ui-<v>.tgz` + `file:`; `COPY vendor vendor` before `pnpm install`.
+- **Linked/packed kit with its own `node_modules/react` ⇒ two Reacts ⇒ blank page, no console
+  error on first load** (`null.useContext`). `resolve.dedupe: ['react','react-dom','react/jsx-runtime']`.
+- **Tailwind 4 does not scan node_modules**: `@source "../../node_modules/@abmex/ui/dist"` or the
+  kit's `bg-ph-*` classes are missing.
+- **`tsc --noEmit` on a `files: []` + references tsconfig checks nothing.** Use `-p tsconfig.app.json`
+  or `tsc -b`.
+- **pnpm `add pkg@file:vendor\x.tgz` on Windows writes a backslash specifier**; normalise to `/`.
+
+
+## 2026-10-03 — Typography + CSS cascade
+
+- **Live markdown renderer is `MarkdownRenderer_orig.tsx`** (via
+  `src/lib/document-types/plugins/markdown.ts`). `MarkdownRenderer.tsx`,
+  `MDRendererTW.tsx`, `AppTW.tsx` are dead legacy (mexican theme).
+- **Tailwind preflight flattens h1–h6 and removes list bullets.** Rendered-doc
+  typography lives in unlayered `.markdown-content` rules in
+  `src/styles/index.css`; do not move them into a `@layer` or inline styles.
+- **Unlayered `* { margin:0; padding:0 }` in index.css beats every Tailwind
+  spacing utility** (layered). `p-4` etc. silently compute 0. Open bug.
+- **`:where()` has zero specificity** — a `:where(...)` override loses to any
+  plain class rule for the same property (bit the nested-list margin).
+- **`ch` in a custom property resolves per element** (`--m: 72ch` on h1 = 72 ×
+  h1's font). Use `rem` for a shared measure.
+- **`mdeditor-frontend-dev-1` (`:5250`) bakes source into its image** unless
+  started via compose `watch` (`pnpm docker:dev`). Edits otherwise never reach
+  the dev server.
+- **chrome-devtools MCP browser rejects the dev CA** (`ERR_CERT_AUTHORITY_INVALID`
+  on `https://adagio.local:5250`); claude-in-chrome (user's Chrome) trusts it.
+
+## 2026-10-01 — Design governance (impeccable critique + CCC)
+
+- **The critique scored the app shell 21/40.** Weak exactly where Operate-mode
+  tools must be strong: user control (no tab-close undo), efficiency (zero
+  keyboard shortcuts), error recovery (silent file rejection). The chrome is
+  stock shadcn around a genuinely signature tab system.
+- **TabSystem (~380 lines, 19 props) violates CCC-2/5/6.** It is a god component:
+  internally owns DnD, scroll, rename, announcements; parts unexported and
+  unforkable; placement arbitrated by props. The `tabs` data-array prop is the
+  core config-over-composition sin (per GLM review). Refactor target: atoms +
+  dot-notation compounds, opt-in `SortableTabList` for DnD, explicit `value` on
+  Tab and TabPanel. See CURRENT_TASK_STATE.md.
+- **Detector defect：** `.claude/skills/impeccable/scripts/impeccable.cmd:62` bare
+  `exit /b` swallows the findings exit code — a run with 114 findings exits 0.
+  Anything keying on exit 2 misreads the run as clean. Fix: `exit /b %ERRORLEVEL%`.
+- **Design tokens:** all new work consumes Layer-2 semantic tokens only. Raw
+  palette utilities (`ring-white/30`, `bg-amber-500/10`, `text-emerald-400`) and
+  the legacy `.mexican-*` hex block in `index.css` are DESIGN.md violations to
+  sweep, not patterns to copy.
+
 ## 2026-07-26 — Persistence invariants (read before touching storage)
 
 - **Two invariants, not one.** The old one still holds: *never write to a

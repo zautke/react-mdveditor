@@ -1,41 +1,61 @@
 # PLANS
 
 _Source of truth for goals/phases. Rewritten in place; supersede stale facts._
-_Last refreshed: 2026-07-26._
+_Last refreshed: 2026-10-05._
 
 ## Current goal
 
-**Stop losing documents.** Persistence must be correct under concurrent clients,
-proven by tests that run on every change, and wired identically into the prod and
-dev Docker stacks against one shared database.
+**Port docdex onto the org design system (Phosphor, `@abmex/ui`).** The tab system is
+the first module: built in the kit, imported here (2026-10-04, uncommitted). The rest of
+the chrome follows in the Step 4 sweep. Supersedes the "Kiln Workbench" DESIGN.md and
+the in-repo TabSystem CCC refactor (phase 4): the kit's `Tabs` compound IS that refactor.
 
-Secondary (previous goal, complete): media-frame interaction polish — modal
-diagram zoom/pan and copy image/base64/source.
+Previous goal (design governance, critique fixes) stays open underneath; the five
+critique issues are unchanged and now land on Phosphor parts.
+
+
+**Design governance pass: fix the critique's 5 priority issues and execute the
+TabSystem CCC refactor.** The persistence layer is correct and tested (2026-07-26);
+this cycle is about the chrome around it breaking the product's own promises
+(tab close with no undo, silent file rejection, invisible healthy sync state)
+and the tab system violating the CCC composability directive.
+
+Previous goal (complete 2026-07-26): **stop losing documents** — optimistic
+concurrency + both stacks on one shared db-sidecar. See `_archive` and prior
+phase notes below.
 
 ## Phases
 
-1. **Stand both stacks up** — DONE. prod (`5200`) and dev (`5250`) run together
-   in one Compose project. `db-sidecar` is defined only in `compose.yml`, which
-   both merges include, so they *structurally* cannot diverge onto different
-   databases.
-2. **Find the real loss mechanism** — DONE. Not durability. A stale whole-array
-   PUT: `documents` persists as DELETE-then-INSERT and the only guard rejected an
-   empty payload, so an outdated client silently deleted what it could not see.
-3. **Fix it** — DONE. Optimistic concurrency end to end (`meta.revision` →
-   `__revision` → echoed on PUT → `409 stale_revision` → re-read and merge), plus
-   the client-side vectors: placeholder id collision, status-edge re-adoption,
-   accumulating tombstones, unload flush.
-4. **Make the safety net real** — DONE. Backups were being written into the
-   container's writable layer because only the `.db` file was bind-mounted. The
-   directory is now bound; snapshots are host-visible and immune to `down -v`.
-5. **Bake in the tests** — DONE. 41 persistence tests under `node --test` with no
-   new dependencies, plus a 16-assertion end-to-end script covering both stacks.
-6. **Remaining** — see TASKS.md. Notably: surface the storage status in the UI
-   (it degrades silently today), and CI (deferred by decision).
+1. **Persistence: stand stacks, find loss mechanism, fix, safety net, tests** —
+   ALL DONE (2026-07-26). Optimistic concurrency (`meta.revision` →
+   `409 stale_revision`), directory bind, 49 tests + 16 e2e assertions.
+2. **Critique** — DONE (2026-10-01). Dual-agent `/impeccable critique` of the
+   app shell scored 21/40; five priority issues identified and user-prioritized
+   (safety+feedback first).
+3. **Critique fixes** — OPEN. `/impeccable harden` (tab-close undo) →
+   `clarify` (file-rejection toasts) → `onboard` (persistence reassurance) →
+   `layout` (new-tab menu grouping) → `polish` (token sweep). User approved all 5.
+4. **TabSystem CCC refactor** — DESIGNED, not implemented. Replace the 19-prop
+   god component with dot-notation compound composition per
+   `concept/composable-compound-components`. See CURRENT_TASK_STATE.md.
+4a. **Typography** — DONE in working tree (2026-10-03), uncommitted.
+    Rendered-document ramp; see DESIGN.md.
+4b. **Tab-bar visual replacement** — DONE in working tree (2026-10-04): B Sheets + D Rail
+    with toggle, C Switcher as toolbar caret, all as `@abmex/ui` `Tabs` parts. Uncommitted.
+4c. **Phosphor port** — IN PROGRESS. Done: React 19.2, stylesheet on the shadcn adapter,
+    kit vendored (`vendor/abmex-ui-0.5.0.tgz`), tabs wired. Open: docker rebuild verify,
+    Step 4 colour sweep, theme switch, commits in both repos. See TASKS.md.
+5. **CI** — deferred by decision ("tag for downstream"); all 49 tests are
+   hermetic and CI-ready.
 
 ## Current facts
 
-- HEAD `f63ad35` on `feat/media-copy-snapshot`, pushed.
+- HEAD `134d6ec` on `feat/tabs-polish` (2026-10-05); working tree carries uncommitted
+  typeset + docker-dev-watch + Phosphor-port changes (28 files). `main`/`development`
+  fast-forwarded to `f435cbd`.
+- Org DS kit: `C:/Users/me/dev/wxt-prompt/.worktrees/phosphor` `feat/phosphor-design-system`
+  HEAD `3b16926` + uncommitted tabs family (0.5.0).
+- React 19.2.7, Tailwind 4.3.3. `pnpm typecheck` = `tsc -p tsconfig.app.json --noEmit`.
 - One `db-sidecar` serves both stacks; verified by matching `instanceId` and
   host inode `dbFileId`.
 - Database: `${MDE_DB_DIR}/${MDE_DB_FILENAME}` =
@@ -47,6 +67,10 @@ diagram zoom/pan and copy image/base64/source.
   on origin and deleted. `main` and `development` untouched.
 
 ## Non-goals
+
+- Keeping a docdex-local palette. DESIGN.md points at Phosphor; values are generated in
+  the kit's `palette.py`.
+- A `link:` to the sibling kit repo in `package.json` — outside the Docker build context.
 
 - **Switching SQLite to WAL.** Its `-shm` mmap is what breaks over a Docker
   Desktop bind mount. There is a test pinning `DELETE`.

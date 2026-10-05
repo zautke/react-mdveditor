@@ -2,6 +2,82 @@
 
 _Append-only reusable patterns and lessons. Dated entries._
 
+## 2026-10-04 — "Where is the design system" is a cross-repo question
+
+- `grep -ri phosphor` in the consuming repo found only icon-catalog noise. The real
+  answer sat in another repo's **worktree** (`.worktrees/phosphor`, unmerged branch) and
+  in a `~/.claude/projects/<other-repo>/memory/` note. Search order that worked: project
+  memory dirs → sibling repos → `git worktree list` in the likeliest repo. A `git log`
+  of the main tree is not enough when the feature lives on a worktree branch.
+
+## 2026-10-04 — A blank page with zero console errors is a duplicate-React smell
+
+- Linked package carried its own `node_modules/react`; the first module evaluation threw
+  `null.useContext` before console capture started, so the page was just empty. Re-import
+  the bundle with a cache-busting query under an `error` listener to surface it, then
+  `resolve.dedupe`. Check `ls node_modules/<pkg>/node_modules/react` before blaming code.
+
+## 2026-10-04 — Sub-agent gate that actually enforces
+
+- Dispatch + `Monitor` sleeping to the gate (20-min warn, 25-min cap) + inline work in
+  parallel. Agent finished in 6m12s; `TaskStop` the monitor. Measured numbers only —
+  elapsed from the agent's first and last command timestamps, not its age.
+
+## 2026-10-03 — PowerShell `@(@(a,b))` flattens; never bulk-replace with it
+
+- A replacement map `@{ file = @(@('old','new')) }` with a single pair is
+  flattened by PowerShell to `@('old','new')`, so `foreach ($p in ...)` yields
+  strings and `$p[0]`/`$p[1]` are characters (`'t'`, `'e'`). Result: every `t`
+  in `UrlPreview.tsx` became `e`. Multi-pair entries looked fine, hiding it.
+- **Rule:** use the Edit tool for source changes. If scripting, build pairs with
+  `,@('old','new')` (unary comma) and check `git diff --stat` per file before
+  moving on: a one-line change showing hundreds of lines is corruption.
+
+## 2026-10-03 — Verify CSS against computed styles, not source
+
+- Source looked complete; the browser showed headings at 16px/400. Reading
+  `getComputedStyle` on h1/h2/h3/p/ul before and after each edit caught three
+  cascade surprises (preflight, `:where` specificity, per-element `ch`) that a
+  diff review would miss. Probe computed values first, screenshot second.
+
+## 2026-10-01 — `edit_note` append against a wrong identifier creates, not errors
+
+- While writing this session to the KB, I called `edit_note(operation: "append")`
+  on `agent-kb/indices/index-agent-kb` when the canonical index lives at
+  `indices/index-agent-kb`. The server **materialized a fresh minimal note** at
+  the wrong path and reported `fileCreated: true`, rather than failing. Had the
+  path collided with a real note, "append" would have been destructive.
+- **Rule: always `read_note` the target identifier immediately before any
+  `edit_note`.** If the read shows a freshly-minted stub (title = slug, no body),
+  the identifier is wrong — do not write. Confirm the permalink against an index
+  or search before editing.
+- Corollary: treat `fileCreated: true` on an `edit_note` as a **red flag**, not a
+  success. Appends should only ever touch an existing note.
+
+## 2026-10-01 — God components hide config-over-composition behind "orchestration"
+
+- `TabSystem` looked like an orchestrator but was a god component: 19 props
+  driving internal wiring of DnD, scroll, rename, and announcements. The tell,
+  per GLM 5.3 review: a **data-array prop (`tabs`) plus a dozen behavioral
+  props** — the component maps data internally instead of letting the consumer
+  compose parts. Close-button/visibility props were symptoms, not the disease.
+- CCC measurement: withdraw CCC-1 (not an atom) and CCC-4 (cva is class config,
+  not subtype). Stand on CCC-2 (reaches into delegable internals), CCC-5 (parts
+  unexported/unforkable), CCC-6 (placement via props).
+- Decomposition boundary lesson: **don't invent a rank rung.** A `TabBar` wrapper
+  around `TabList` + arrows + slot is a thin layer that declares hierarchy —
+  merge arrows/overflow into the list as slots. And **DnD belongs in an opt-in
+  `SortableTabList`**, not the root, so non-sortable consumers don't pay for
+  dnd-kit.
+
+## 2026-10-01 — A critique's detector tail is mostly noise; screen before citing
+
+- The impeccable detector returned 114 findings, of which the actionable core was
+  ~20: the rest were demo fixtures, string-literal matches (an `<img>` inside an
+  error-message string), and context-blind pattern rules (blockquote left borders
+  flagged as "side tabs"). **Always run the false-positive screen on the top
+  rules before reporting counts** — raw count is not severity.
+
 ## 2026-07-26 — Whole-array state sync needs a revision, not a size check
 
 - Any "client owns a list, PUTs the whole list" design has exactly one failure

@@ -2,6 +2,90 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-04 (night) — Phosphor: tab system in the org kit, docdex ported
+
+- User picked B + D with a toggle, C as a toolbar caret; then redirected: build it in the
+  org design system and import. Found Phosphor (not in mdeditor; wxt-prompt phosphor
+  worktree, `@abmex/ui`). Plan at `~/.claude/plans/resilient-skipping-snail.md`.
+- Branch sync: mdeditor `main` bff3fed→f435cbd, `development` ee4ffec→f435cbd; wxt-prompt
+  `main` c1e9573→63c22c3. 7 local mdeditor branches have gone upstreams (not deleted).
+- Lane 1 (Opus sub-agent, 25-min gate, finished 6m12s): tabs family in the kit, 0.5.0.
+- Lane 2 inline: React 19 bump (fixed `useRef()` arg, unused React imports), stylesheet
+  rewired to the Phosphor shadcn adapter, kit linked → blank page (`Cannot read properties of
+  null (reading 'useContext')` = duplicate React from the linked package's node_modules) →
+  `resolve.dedupe`; switched to vendored tarball for Docker; wired Tabs; browser-verified
+  Sheets/Rail/toggle/Ctrl+K/light on a static `vite preview :15252`.
+- Nothing committed in either repo.
+
+
+## 2026-10-03/04 — `/impeccable typeset` + tab-bar mockups
+
+- **Typeset target:** editor app `src/` (user choice). Browser evidence before:
+  markdown h1/h2/h3 computed 16px/400 = body; `ul` `list-style: none`.
+  Cause: Tailwind preflight; live renderer `MarkdownRenderer_orig.tsx` set only
+  inline hex borders/colours, never sizes.
+- **Fix:** `.markdown-content` ramp in `src/styles/index.css` (unlayered, so it
+  beats preflight); inline styles deleted from renderer; textarea
+  `leading-relaxed caret-primary`; preview badges 10.4px → 12px. After:
+  h1 30/700, h2 24/700, h3 20/600, body 16/1.6, measure 688px, bullets back.
+  Light + dark screenshots checked.
+- **Verification:** eslint `--max-warnings=0` on changed tsx clean;
+  `pnpm test` 41 + 12 pass (first run flaked once on a db-sidecar
+  "backup written" assertion, unrelated; rerun green). `tsc` printed nothing —
+  not confirmed it checked files. Narrow viewport not checked.
+- **Incident:** PowerShell bulk replace corrupted `UrlPreview.tsx` (`@(@(a,b))`
+  flattened → every `t` became `e`). File was clean at HEAD; restored with
+  `git checkout`, edit redone with Edit tool. Final diff 1 line.
+- **Dev container:** `mdeditor-frontend-dev-1` had no source bind, so edits were
+  `docker cp`'d in for verification (ephemeral). The parallel docker-dev-watch
+  lane (`pnpm docker:dev`, compose `watch` sync) addresses this properly.
+- **Tab-bar mockups:** user asked for 4 replacements of the current capsule bar.
+  Design canvas https://claude.ai/artifact/ARmmm8pYeKfRKW8EHexF34 —
+  A Ledger, B Sheets, C Switcher, D Index rail; all interactive, real tab
+  names, docdex tokens. Recommended A + C's Ctrl K jump list. Not
+  render-verified (canvas type forbids unrequested verification).
+- Nothing committed this session.
+
+## 2026-10-01 — Impeccable init + dual-agent critique + TabSystem CCC analysis
+
+- **`/impeccable init`** — Target `design-system/ui` (inherits root PRODUCT.md +
+  DESIGN.md). Existing PRODUCT.md confirmed current by user; untouched. Recorded
+  `"buildPath": "code"` (code-first) to `.impeccable/config.json`.
+- **`/impeccable critique` src/App.tsx** — First run for slug `src-app-tsx`,
+  dual-agent (A design review, B detector evidence, isolated). **Score 21/40.
+  Weak where Operate tools must be strong: control, efficiency, recovery.**
+  Snapshot: `.impeccable/critique/2026-10-01T21-07-26Z__src-app-tsx.md`.
+  - User priorities: safety+feedback first; all 5 issues in scope.
+  - P0 no tab-close undo; P0 silent file rejection; P1 persistence reassurance;
+    P1 new-tab menu (7 flat options); P2 DESIGN.md self-violations.
+  - Detector: 114 findings, large demo-fixture/string-literal noise tail.
+    Actionable core = legacy `.mexican-*` hex block + undocumented inline styles
+    in 3 preview components. **Detector defect found: `impeccable.cmd:62` bare
+    `exit /b` swallows exit code — 114 findings exited 0.**
+- **TabSystem CCC violation** — user screenshotted the tab bar, flagged violation
+  of `concept/composable-compound-components`. My analysis + GLM 5.3 review:
+  - Stand: CCC-2 (root reaches into delegable internals), CCC-5 (parts
+    file-internal, unexported, unforkable), CCC-6 (placement arbitration props).
+  - Withdraw CCC-1 (TabSystem not labeled atom) and CCC-4 (cva variants are
+    config-through-props, not subtype/inheritance).
+  - **Sharpest correction (GLM): the `tabs` data-array prop + 12 behavioral
+    props is the core config-over-composition sin — the close-button props are
+    symptoms.**
+  - Corrected refactor design: atoms (Tab.Icon, Tab.Label absorbing rename,
+    Tab.CloseButton, ScrollArrow, NewTabButton); compounds (Tab, TabList with
+    Arrow+NewTab slots, SortableTabList for opt-in DnD, TabPanel w/ explicit
+    `value`); root Tabs = Radix Root + memoized Context, controlled/uncontrolled,
+    no DnD ownership. Reviewer gaps to honor: per-tab `value` identity, per-part
+    forwardRef, classNames slot keep-or-kill, demo-app migration plan.
+- **KB write** — session note at
+  `projects/mdeditor/session-2026-10-01-impeccable-init-critique-tabsystem-ccc`
+  (master-kb). Linked from canonical `indices/index-agent-kb`.
+  - **Incident:** `edit_note` with `operation: append` against the wrong
+    identifier (`agent-kb/indices/index-agent-kb`) materialized a fresh minimal
+    note rather than erroring — a near-miss of overwriting a KB index. Caught
+    because the canonical index lives at `indices/index-agent-kb` and is intact.
+    Deleted the materialized dupe. Lesson logged in INSTRUCTIONAL_INSIGHTS.
+
 ## 2026-07-26 — Persistence hardening: found and fixed live document loss
 
 - **Both stacks up together for the first time.** prod (`5200`, nginx) and dev

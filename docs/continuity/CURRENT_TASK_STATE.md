@@ -1,70 +1,125 @@
 # CURRENT TASK STATE
 
+## RESUME HERE — 2026-10-04 (night): Phosphor tab system built in the org kit and wired into docdex; UNCOMMITTED in two repos
+
+- **Org design system SSoT = Phosphor**, kit `@abmex/ui` in
+  `C:/Users/me/dev/wxt-prompt/.worktrees/phosphor` (branch `feat/phosphor-design-system`,
+  HEAD `3b16926`, unmerged). Values generated from `packages/ui/src/styles/phosphor/build/palette.py`.
+  Docs: artifact https://claude.ai/artifact/8szg7SMSij28agSYsrV1Fr. See DESIGN.md (rewritten).
+- **Kit (uncommitted, worktree):** `packages/ui/src/components/tabs/{Tabs,Switcher,Sortable}.tsx`
+  — `Tabs` compound (SheetList / Rail / RailGroup / Tab{Label,Chip,Meta,Close} / Panel /
+  OrientationToggle / Switcher), `@abmex/ui/components/tabs/Sortable` (dnd-kit optional peer),
+  version 0.5.0, CHANGELOG, design-sync preview `.design-sync/previews/Tabs.tsx`.
+  Built by Opus sub-agent `lane1-tabs` in 6m12s (23:02:20→23:08:32); I fixed Label overflow
+  (`overflow-hidden text-ellipsis`). No HeroUI inside tabs/ (grep on dist = 0).
+- **docdex (uncommitted, 28 files, +2056/−2077):** React 19.2.7, Tailwind 4.3.3, lucide 1.18;
+  `typecheck` = `tsc -p tsconfig.app.json --noEmit` (old script checked 0 files);
+  `src/styles/index.css` 1498→575 lines on the Phosphor shadcn adapter (Kiln tokens,
+  `.dark`, tab tokens, `*{margin:0}` reset, `.mexican-*` gone); `@abmex/ui` consumed as
+  `vendor/abmex-ui-0.5.0.tgz` (`file:`; Dockerfile `COPY vendor vendor`; compose watch
+  rebuild on `./vendor`); `vite.config.ts` `resolve.dedupe` react (two Reacts = null
+  dispatcher, blank page); `EditorWithProview.tsx` renders `Tabs` + `SortableSheetList`/
+  `SortableRail` + `Tabs.Switcher` + `Tabs.OrientationToggle` in the toolbar;
+  `userSettings.tabOrientation` persisted + control in SettingsDialog; new-tab split menu moved to
+  `src/components/ui/new-tab-dropdown.tsx`; deleted `src/components/ui/tabs/`, `design-system/ui`
+  tab-system, `MarkdownRenderer.tsx`, `MDRendererTW.tsx`, `AppTW.tsx`, `PoachedDemoApp.tsx`,
+  `TabsDemoApp.tsx`, `@braisenly/design-tokens`.
+- **Verified (vite preview :15252, claude-in-chrome):** Sheets + Rail render, toggle both ways,
+  `aria-orientation` flips, Ctrl+K switcher (grouped, "32 open", filter), chips `MD` in Victor
+  Mono, labels truncate, `.light` flips to bone paper, 0 console errors. `pnpm typecheck` 0,
+  `pnpm lint` 0 warnings, `pnpm build` ✓, `pnpm test` 41+14 pass.
+- **Not verified:** docker `pnpm docker:dev` rebuild with the vendored tarball; drag reorder;
+  rename via double-click; design-sync push of the Tabs preview; mockup fidelity (agent did not
+  open the .dc.html files — geometry from the plan text).
+- **Next:** (1) user reviews visuals; (2) commit kit worktree (`feat(ui): Phosphor tabs family 0.5.0`)
+  then docdex (`feat(tabs): Phosphor tab system via @abmex/ui`); (3) `pnpm docker:dev` + verify
+  on :5250; (4) Step 4 sweep — remaining raw hex in Html/React/UrlPreview chrome,
+  `.app-icon-button-transparent` oklch literals, `ring-white/30` etc.; (5) theme switch UI
+  (dark default, `.light`); (6) largo audit still blocked on ssh auth.
+
+
 _Compact resume point. Rewritten in place each refresh._
-_Updated: 2026-07-26._
+_Updated: 2026-10-04._
 
-## Where things stand
+## Latest (2026-10-03/04) — typeset + tab-bar mockups
 
-Persistence is fixed, tested, and running. Both stacks are up **simultaneously**
-against one shared database:
+Branch `feat/tabs-polish` @ `134d6ec`. **Uncommitted** typeset work in the
+working tree (6 src files + DESIGN.md), lint-clean, `pnpm test` green:
 
-| Service | Origin | Status |
-|---|---|---|
-| `frontend-prod` (nginx) | `http://adagio.local:5200` | healthy |
-| `frontend-dev` (vite) | `https://adagio.local:5250` | healthy |
-| `url-sidecar` | `:5280` | healthy |
-| `db-sidecar` | `127.0.0.1:15280` | healthy — **the single persistence source** |
+- `/impeccable typeset` on `src/`: rendered-markdown headings were 16px/400
+  (identical to body) and lists had no bullets — Tailwind preflight wins over a
+  renderer that only set inline hex borders. Fixed with a `.markdown-content`
+  type ramp in `src/styles/index.css` (h1 30/700 → h6; 43rem measure; disc/
+  circle lists; underlined terracotta links; token-based tables/blockquotes);
+  inline hex styles deleted from `MarkdownRenderer_orig.tsx`. Ramp recorded in
+  DESIGN.md ("Rendered Document Ramp"). Browser-verified via computed styles.
+- Tab-bar replacement: 4 interactive mockups on a Design canvas,
+  https://claude.ai/artifact/ARmmm8pYeKfRKW8EHexF34 — A Ledger (underline
+  strip + All-docs menu), B Sheets (folder tabs), C Switcher (current doc +
+  recents + Ctrl K jump list), D Index rail (vertical index). Recommendation:
+  A + C's jump list. **Awaiting user pick.** Not render-verified.
+- Parallel lane (not mine, uncommitted): `compose.dev.yml` watch sync +
+  `pnpm docker:dev`, `scripts/docker-dev.test.mjs`,
+  `docs/browser-runs/2026-10-02-docker-dev-watch/`.
 
-Proof they share one database: both origins return the same `instanceId` *and*
-the same `dbFileId` (host inode) from `/api/db/health`.
+## Where things stood (2026-10-01)
 
-HEAD: `f63ad35` on `feat/media-copy-snapshot`, pushed. Working tree clean apart
-from these continuity docs. Live database holds 13 documents, integrity `ok`.
+Persistence work of 2026-07-26 remains green and untouched. This session was
+**design governance**, not persistence:
 
-## What was actually losing documents
+- `/impeccable init` — confirmed root PRODUCT.md current; recorded
+  `"buildPath": "code"` in `.impeccable/config.json`.
+- `/impeccable critique` on the app shell — dual-agent run (A: design review,
+  B: detector). **Score 21/40.** Snapshot:
+  `.impeccable/critique/2026-10-01T21-07-26Z__src-app-tsx.md`. User chose
+  safety+feedback priority, all 5 issues in scope.
+- TabSystem flagged by user as violating `concept/composable-compound-components`
+  (CCC). Analysis + GLM 5.3 review produced a corrected refactor design.
 
-Not durability. `synchronous=FULL`, `integrity_check=ok`, survives SIGKILL with
-no orphaned journal. The loss was a **stale whole-array overwrite**: persisting
-`documents` is DELETE-then-INSERT, and the only guard rejected an *empty*
-payload — so a client holding an outdated view silently deleted every document
-it could not see. Observed live during this session.
+### Critique priority issues (chosen, not yet run)
 
-Fixed with optimistic concurrency: `meta.revision` → `__revision` on read →
-echoed on write → `409 stale_revision` → re-read and merge.
+1. [P0] No undo on tab close (`handleDeleteTab`, EditorWithProview.tsx:700)
+   → `/impeccable harden`
+2. [P0] Silent file rejection (console.warn only,
+   EditorWithProview.tsx:652-655) → `/impeccable clarify`
+3. [P1] Persistence reassurance gap — no positive sync beat, buffer-full has no
+   remedy (`persistence-status.tsx`) → `/impeccable onboard`
+4. [P1] New-tab menu: 7 flat options, registry-driven → `/impeccable layout`
+5. [P2] DESIGN.md self-violations (`ring-white/30`, raw palette status colors,
+   lucide/feather split, `.mexican-*` legacy block) → `/impeccable polish`
 
-## Verification (all green)
+### TabSystem CCC refactor (designed, not implemented)
 
-- `pnpm test` — 41 persistence tests + 8 pre-existing. 49/49.
-- `bash scripts/verify-persistence.sh` — 16/16 end-to-end across both stacks,
-  including a container bounce and SIGKILL. Non-destructive; restores state.
-- `pnpm typecheck`, `pnpm lint`, `pnpm build` — clean.
+God component (19 props, owns DnD/scroll/rename/announcements) violates
+CCC-2/5/6. Target: atoms (Tab.Icon, Tab.Label w/ rename, Tab.CloseButton,
+ScrollArrow, NewTabButton) + compounds (Tab, TabList w/ Arrow+NewTab slots,
+SortableTabList for opt-in DnD, TabPanel w/ explicit value). Root Tabs: Radix
+Root + memoized Context, controlled/uncontrolled, NO DnD ownership. Sharp edge:
+`tabs` data-array prop is the core config-over-composition sin.
+
+## Prior state (2026-07-26, still accurate)
+
+Both stacks run simultaneously against one shared database — prod nginx
+`:5200`, dev vite `:5250`, db-sidecar `127.0.0.1:15280` (single persistence
+source). Optimistic concurrency (`meta.revision` → `409 stale_revision`) fixed
+the actual document-loss mechanism. `pnpm test` 49/49,
+`verify-persistence.sh` 16/16.
 
 ## Resume point
 
-No in-flight edit. Highest-value next items, in order:
-
-1. Surface `useSidecarStatus()` in the UI — it has **zero consumers**, so the app
-   degrades to `offline` / `buffer-full` with no visible signal. `buffer-full`
-   means "your typing is no longer being captured anywhere" and currently
-   renders nothing.
-2. CI — deliberately deferred this session ("tag for downstream"). Every test is
-   hermetic and CI-ready; nothing runs on push today.
-
-Full list in TASKS.md.
-
-## Key files (persistence)
-
-- `db-sidecar/db.ts` — schema, `meta.revision`, `DestructiveWriteError`,
-  `StaleRevisionError`, `InvalidPayloadError`.
-- `db-sidecar/server.ts` — `/state` routes, `/health` (now exposes `dbPath`,
-  `dbFileId`, `backupDir`), `/events` SSE.
-- `db-sidecar/backup.ts` — `VACUUM INTO` snapshots into `MDE_DB_BACKUP_DIR`.
-- `src/lib/storage.ts` — offline buffer, heal loop, `reconcile()`, revision
-  publish/subscribe (`subscribeToState` / `peekState` / `getStateRevision`).
-- `src/components/markdown/EditorWithProview.tsx` — hydration, debounced saves,
-  placeholder suppression, revision-driven re-adopt.
-- `compose.yml` (db-sidecar + directory bind), `compose.dev.yml`, `nginx.conf`,
-  `vite.config.ts`, `Makefile`, `.env`.
+Next actions, in priority order:
+0. User picks a tab-bar direction (A/B/C/D) from the canvas → implement it in
+   the CCC refactor (item 3), not on the current god component. Commit the
+   typeset diff first (separate commit from the docker-dev-watch lane).
+   Then `/impeccable layout` for the `* { margin:0; padding:0 }` reset bug.
+1. Run `/impeccable harden` for tab-close undo (P0).
+2. Then clarify (file-rejection toasts) → onboard (persistence reassurance) →
+   layout (new-tab menu grouping) → polish (token sweep).
+3. Separately designed: TabSystem CCC refactor (above) — a structural
+   modernization orthogonal to the critique fixes.
+4. Still open from before: surface `useSidecarStatus()` in UI (zero consumers);
+   CI (deferred by decision); detector defect `impeccable.cmd:62`
+   exit-code swallow.
 
 ## Environment
 
