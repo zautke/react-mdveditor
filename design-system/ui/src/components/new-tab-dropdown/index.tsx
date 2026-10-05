@@ -5,8 +5,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AnimatePresence, motion as Motion, useReducedMotion } from "motion/react"
 import { ChevronDown, Plus } from "lucide-react"
 
-import { cn } from "@/lib/utils"
-import { IconLabel } from "@/components/ui/icon-label"
+import { cn } from "../../utils"
+import { IconLabel } from "../icon-label"
 export type TabOrientation = "horizontal" | "vertical"
 export type TabMotion = "standard" | "reduced" | "none"
 export interface NewTabMenuItem {

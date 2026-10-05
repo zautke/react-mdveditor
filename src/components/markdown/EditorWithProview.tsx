@@ -3,7 +3,7 @@ import { FilePlus2, Download, Settings2 } from 'lucide-react'
 import { ExpandToggleButton } from '@/components/ui/expand-toggle-button'
 import { Tabs, type SwitcherGroup, type SwitcherItem } from '@abmex/ui'
 import { SortableSheetList, SortableRail, SortableTab } from '@abmex/ui/components/tabs/Sortable'
-import { NewTabDropdown, type NewTabMenuItem } from '@/components/ui/new-tab-dropdown'
+import { NewTabDropdown, type NewTabMenuItem } from '@braisenly/ui/new-tab-dropdown'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -582,6 +582,8 @@ function App() {
   const KIND_CODE: Record<string, string> = { markdown: 'MD', mermaid: 'MMD', graphviz: 'DOT', json: 'JSON', html: 'HTML', react: 'TSX', url: 'URL' }
 
   const tabIds = useMemo(() => tabs.map(t => t.id), [tabs])
+  // Drag announcements name tabs by title, not by document id.
+  const tabLabel = useCallback((id: string) => tabs.find(t => t.id === id)?.label ?? id, [tabs])
 
   // Switcher groups: Markdown / Diagrams / Data & web, derived from the plugin kind.
   const switcherGroups: SwitcherGroup[] = useMemo(() => {
@@ -1084,16 +1086,18 @@ function App() {
               value={activeDocId}
               onValueChange={handleTabChange}
               orientation={tabOrientation}
+              density="compact"
               className={cn('flex-1 min-h-0 flex', tabOrientation === 'horizontal' ? 'flex-col' : 'flex-row')}
             >
               {tabOrientation === 'horizontal' ? (
-                <SortableSheetList items={tabIds} onReorder={handleReorderTabs} aria-label="Document tabs" after={newTabControl}>
+                <SortableSheetList items={tabIds} onReorder={handleReorderTabs} getLabel={tabLabel} aria-label="Document tabs" after={newTabControl}>
                   {tabs.map(t => renderTab(t, false))}
                 </SortableSheetList>
               ) : (
                 <SortableRail
                   items={tabIds}
                   onReorder={handleReorderTabs}
+                  getLabel={tabLabel}
                   aria-label="Document tabs"
                   filter={railFilter}
                   onFilterChange={setRailFilter}

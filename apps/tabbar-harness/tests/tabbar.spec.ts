@@ -39,13 +39,13 @@ test("supports add, typed menu, rename, close, and keyboard selection", async ({
 
   await page.getByRole("tab", { name: /Research.md/ }).focus()
   await page.keyboard.press("ArrowRight")
-  await expect(page.locator('[role="tab"][data-state="active"]')).toBeFocused()
+  await expect(page.locator('[role="tab"][aria-selected="true"]')).toBeFocused()
 
   await page.getByRole("tab", { name: /Research.md/ }).click()
   await expect(page.getByRole("tab", { name: /Research.md/ })).toHaveAttribute("aria-selected", "true")
   await page.getByRole("button", { name: /Close Research.md tab/ }).click()
   await expect(page.getByRole("tab", { name: /Research.md/ })).toHaveCount(0)
-  await expect(page.locator('[role="tab"][data-state="active"]')).toHaveCount(1)
+  await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveCount(1)
 })
 
 test("supports pointer and keyboard reorder", async ({ page }, testInfo) => {
@@ -81,16 +81,19 @@ test("handles narrow overflow, scroll arrows, reduced motion, and forced colors"
   await page.setViewportSize({ width: 360, height: 740 })
   await page.goto("/")
 
-  const root = page.locator('[data-tab-skin="editor"]')
+  const root = page.locator('[data-density="compact"]')
   await expect(root).toBeVisible()
-  const motionDuration = await root.evaluate((element) => (
-    getComputedStyle(element).getPropertyValue("--tab-motion-duration").trim()
-  ))
-  expect(Number.parseFloat(motionDuration)).toBe(0)
-
   const right = page.getByRole("button", { name: "Scroll tabs right" })
   await expect(right).toBeVisible()
   await right.click()
   await expect(page.getByRole("button", { name: "Scroll tabs left" })).toBeVisible()
   await expect(page.getByTestId("tab-content-shell")).toBeVisible()
+
+  // Under reduced motion a newly added tab may fade, but nothing may move or scale.
+  await page.getByRole("button", { name: "Add new tab" }).click()
+  const movingAnimations = await page.evaluate(() => document.getAnimations().filter((animation) => {
+    const effect = animation.effect as KeyframeEffect | null
+    return (effect?.getKeyframes() ?? []).some((frame) => frame.transform && frame.transform !== "none")
+  }).length)
+  expect(movingAnimations).toBe(0)
 })
