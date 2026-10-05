@@ -8,7 +8,9 @@
 .trees
 dist
 logs
-node_modules
+# Every workspace node_modules (root, design-system/*, apps/*): host links
+# must never overwrite the image install during `COPY . .`.
+**/node_modules
 sidecar/.venv
 test-results
 
@@ -34,6 +36,4 @@ personal
 
 # Built in the image by `pnpm --filter @braisenly/ui build`. Excluding the host
 # copy keeps the image hermetic — a stale local dist can no longer be baked in.
-design-system/ui/dist
-# Stale build output of the workspace kit; the image rebuilds it.
 design-system/ui/dist

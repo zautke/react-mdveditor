@@ -49,7 +49,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 
 COPY . .
 
-# The app imports '@braisenly/ui/tab-system', whose package exports point at
+# The app imports '@braisenly/ui/new-tab-dropdown' and '/code-block', whose package exports point at
 # design-system/ui/dist — a gitignored build artifact. Without this the image
 # only builds when the developer's working tree happens to contain a dist from
 # an earlier local build; a clean checkout fails module resolution in `pnpm
