@@ -2,6 +2,7 @@ import path from 'path'
 import { existsSync, readFileSync } from 'fs'
 import { homedir } from 'os'
 import { defineConfig, loadEnv } from 'vite'
+import type { UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { mdeServerPlugin } from './src/lib/vite-plugin-mde-server'
@@ -53,7 +54,7 @@ function loadDevHttpsConfig(env: Record<string, string | undefined>) {
   return undefined
 }
 
-export default defineConfig(async ({ mode, command }) => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   // Real process env wins over the .env file. The .env file is baked into the dev
   // image, and its values are host-shaped (Windows paths, 127.0.0.1 origins); the
   // container gets the correct values injected by compose. Loading .env last would

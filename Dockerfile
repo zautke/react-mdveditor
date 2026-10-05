@@ -14,10 +14,13 @@ ENV PATH=$PNPM_HOME:$PATH
 
 RUN corepack enable
 
+# Only design-system/ui is copied, though pnpm-workspace.yaml also globs apps/*.
+# That is deliberate: apps/tabbar-harness is a standalone Next.js harness the
+# image does not serve, and pnpm treats a workspace glob matching nothing as an
+# empty set rather than an error, so --frozen-lockfile is still satisfied.
+# Copying its manifest here would pull Next.js into the image for nothing.
 # Manifests only, before the source copy: this layer and the install below stay
-# cached until a package.json / lockfile actually changes. The workspace globs
-# in pnpm-workspace.yaml ('design-system/*') must all be represented here or
-# --frozen-lockfile fails on a missing importer.
+# cached until a package.json / lockfile actually changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY design-system/ui/package.json design-system/ui/package.json
 # Phosphor kit (@abmex/ui) is consumed as a packed tarball so the image build
@@ -45,6 +48,14 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile
 
 COPY . .
+
+# The app imports '@braisenly/ui/tab-system', whose package exports point at
+# design-system/ui/dist — a gitignored build artifact. Without this the image
+# only builds when the developer's working tree happens to contain a dist from
+# an earlier local build; a clean checkout fails module resolution in `pnpm
+# build` and in the vite dev server alike. apps/tabbar-harness already encodes
+# this same dependency as a prebuild/predev hook.
+RUN pnpm --filter @braisenly/ui build
 
 FROM base AS build
 

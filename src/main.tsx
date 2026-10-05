@@ -2,7 +2,6 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 // Switch between Apps:
 import App from './components/markdown/EditorWithProview'
-// import App from './TabsDemoApp'  // TabSystem demo
 // import App from './components/ui/DesignTokenDemo'  // Design token testing
 import { Toaster } from 'sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
