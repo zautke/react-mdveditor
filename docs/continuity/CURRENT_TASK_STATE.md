@@ -1,5 +1,39 @@
 # CURRENT TASK STATE
 
+## RESUME HERE — 2026-10-05 (~14:30): UI pass 2 implemented, UNCOMMITTED in two repos
+
+- Plan: `~/.claude/plans/resilient-skipping-snail.md` (9 user directives; Fable-reviewed; final Fable conformance review pending at time of writing).
+- Kit `feat/abmex-tabs` worktree, uncommitted, version **0.6.4**:
+  - `mask-fade` utility (`src/styles/mask/`) plus `useOverflowEdges`;
+  - folder tabs with flares, and paper/folder/page palette roles;
+  - icon OrientationToggle, ButtonGroup, ThemeToggle (SMIL morph), ThemeTransitionSlider, theme controller and pre-paint script;
+  - standalone `dist/phosphor/{mask,theme-transition}.css`;
+  - react-hooks eslint plugin.
+  - Vendored as `vendor/abmex-ui-0.6.4.tgz`; the dev container serves 0.6.4.
+- App `feat/tabs-polish`, uncommitted:
+  - paste bar removed;
+  - `h-dvh` viewport, gutter removed;
+  - EdgeCapsule;
+  - toolbar regroup (ButtonGroup[↔ ↕ | ⌄], New, upload/download, ThemeToggle unless `system`, gear);
+  - phone drawer (Radix Dialog) with Switcher kept;
+  - theme via kit controller plus pre-paint (`vite.config.ts`);
+  - activeDocId fallback;
+  - **storage beacon now carries revision** (`src/lib/storage.ts` flushOnUnload) plus a test.
+- Verified in the user's real Chrome (dedicated window HWND 5246538, `chrome-extension-ctl.ps1` plus `scratchpad/viewport-shot.ps1`):
+  - widths 390 (150% zoom), 820, 1440, 1920;
+  - light colours #f5f4ef / #efeae2 / #fcfaf2;
+  - flare, edge fades, drawer;
+  - dark cold-load paints dark at 350ms;
+  - sun→moon.
+  - Gates green: tsc, eslint 0, build, tests (the sidecar backup test is flaky).
+- **NO PLAYWRIGHT, no headless, no iframe emulation** (user directive 2026-10-05).
+- Side effects disclosed to the user:
+  - `Untitled-34` was created by a stray automated click;
+  - `DocC` was resurrected by a buffer reconcile;
+  - the user's main window was resized and its tab switched, then restored.
+- 2026-10-05 ~14:50: the final Fable review is done. The toolbar-below-lg fix is verified at 390 with the editor open. Final gates: tsc 0, eslint 0, test 0, build 0.
+- Open: commit both repos (when asked); remove the stray docs (user decision); `data-persistence.md` says WAL (stale); `ph-` prefix rename.
+
 ## RESUME HERE — 2026-10-05 (~12:00): dev stack up on :5250; all lanes pushed
 
 - mdeditor `feat/tabs-polish` @ `e7fb331` (pushed); PR #1 → main CLEAN/MERGEABLE.

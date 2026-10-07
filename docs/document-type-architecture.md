@@ -195,3 +195,7 @@ sequenceDiagram
 2. **Renderer interface normalization**: All renderers accept `{ content: string }`, requiring thin wrapper adapters for existing components that use different prop names.
 3. **Registry singleton**: A single shared instance eliminates prop-drilling and context overhead.
 4. **Backwards compatibility**: Unknown `kind` values in persisted state gracefully fall back to markdown.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§1 registry shape). Local content above is unchanged._

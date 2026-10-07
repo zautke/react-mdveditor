@@ -497,3 +497,7 @@ git commit -m "feat: graphviz doctype — complete implementation"
 | WASM fetch 404 in production | Vite optimizer inlined the worker | Add `exclude: ['@hpcc-js/wasm-graphviz']` to `optimizeDeps` |
 | `graph TD` detects as graphviz | Priority/detection bug | Confirm `priority: 11` and that the regex requires `\{` |
 | SVG overflows container | SVG has fixed width | Confirm `svgEl.setAttribute('width', '100%')` runs in the effect |
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§3 WASM, optimizeDeps.exclude). Local content above is unchanged._

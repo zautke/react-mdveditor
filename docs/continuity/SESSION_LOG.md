@@ -2,6 +2,28 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-05 (~13:00-14:30) — UI pass 2: nine directives
+
+- kb-primed. Three explorers ran, then the plan. The Fable reviewer returned NEEDS CHANGES; all fixes were folded in.
+- Lanes:
+  - K (kit 0.6.0→0.6.2): lane-k1, lane-k2.
+  - A (app): lane-a.
+  - D (docs/kb): lane-d. 13 kb notes created, 12 updated, pointers on 28 docs.
+- Lead fixes:
+  - ThemeToggle focus loss (0.6.3);
+  - rail meta indent (0.6.4);
+  - phone drawer dropping the Switcher (lane-a fixed);
+  - unload beacon without revision, a latent stale-tab overwrite (`storage.ts` plus test).
+- User: "STOP USING PLAYWRIGHT". The headless chrome-devtools Chrome was killed, then:
+  - the docs and kb protocol got a dated correction;
+  - memory `no-playwright.md` was added;
+  - lanes were told to stop iframe emulation.
+- Incidents:
+  - lane-a resized the user's main Chrome window (the claude-in-chrome group lives in it);
+  - lead Ctrl+9 switched the user's tab;
+  - both restored.
+  - A dedicated window was then used for all sizing.
+
 ## 2026-10-05 (~11:30-12:00) — Excalidraw overlay on :5250; dev stack rebuilt
 
 - User screenshot: Vite `Failed to resolve import "@excalidraw/excalidraw" from src/lib/excalidraw-file.ts` at `/app/...` (container).
@@ -214,3 +236,7 @@ _Newest-first running handoff log._
 See `docs/continuity/_archive/` (`HANDOFF.md`, `SESSION_HISTORY.md`,
 `PLANNING.md`, `TASKS.md`) for the April 2026 media-zoom incident and prior
 history. Key durable facts extracted into REMEMBER.md.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/interactive-ui-library-quirks-dnd-kit-radix-tabs-react-zoom-pan-pinch]]; [[reference/patterns/whole-array-sync-needs-a-revision-not-a-size-check]] (client loss vectors). Local content above is unchanged._

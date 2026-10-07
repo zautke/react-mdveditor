@@ -142,3 +142,7 @@ The next agent should see the corresponding rewind/failure trail in Basic Memory
 2. Do not improve the animation yet.
 3. Do not reintroduce GSAP, modal diagram controls, or fetch hardening until the restored baseline is confirmed by the user.
 4. Once the user confirms the rewind state is visible, start a new scoped plan for smoothness only.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/preserve-the-working-baseline-scope-churn-and-rewind]]. Local content above is unchanged._

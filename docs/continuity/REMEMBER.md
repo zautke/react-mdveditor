@@ -167,3 +167,40 @@ _Append-only durable facts, invariants, pitfalls. Dated entries._
   **never committed** (working-tree only). Baseline restored to the Motion +
   Radix path. **Do not reintroduce GSAP or `@panzoom/panzoom`.** Full account:
   `docs/continuity/_archive/HANDOFF.md`.
+
+## 2026-10-05 — Promoted to global kb (pointers; entries above stay as written)
+
+The generic parts of these entries now live in master-kb. The local entries stay canonical for mdeditor specifics.
+- 2026-10-05 "Repo hazards", `.claude` stash: promoted to [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]].
+- 2026-10-05 tool input escapes (0x08): promoted to [[reference/patterns/tool-input-escape-corruption-and-scripted-bulk-edit-hazards]].
+- Docker items, promoted to [[reference/docker-desktop-dev-stack-gotchas-build-context-bind-mounts-proxies]]:
+  - 2026-10-05: `.dockerignore` `**/node_modules`, and the rebuild-after-dependency-merge / port-5250 listeners;
+  - 2026-10-04: `link:` breaking the Docker build;
+  - 2026-07-26: bind the directory, journal_mode DELETE, nginx trailing slash, container paths as literals, `.env` BOM, and `process.env` merged last.
+- 2026-10-04 two Reacts → blank page: promoted to [[reference/patterns/duplicate-react-instances-blank-page-and-cdn-element-mismatch]].
+- 2026-10-04 Tailwind not scanning node_modules, plus 2026-10-03 preflight, unlayered `*` reset, `:where`, `ch`: promoted to [[reference/tailwind-v4-token-mechanics]] § "Cascade addendum 2026-10-05".
+- 2026-10-04 `tsc --noEmit` on `files: []`, plus the 2026-10-01 detector `exit /b`: promoted to [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]].
+- 2026-10-04 pnpm `file:` backslash: promoted to [[reference/windows-host-adagio-git-for-windows-symlink-and-ssh-quoting-gotchas]] § 5 and [[reference/component-package-verification-gotchas]] § "Vendored tarball addendum".
+- 2026-10-05 background tab throttling, plus 2026-10-03 chrome-devtools MCP rejecting the dev CA: promoted to [[reference/tools/web-app-browser-automation-gotchas-agent-driven]].
+- 2026-07-24 clipboard and capture invariants: promoted to [[reference/tools/browser-image-clipboard-write-cross-browser]].
+- 2026-07-26 two persistence invariants: the generic principle was promoted to [[reference/patterns/whole-array-sync-needs-a-revision-not-a-size-check]].
+- These stay local, because they are mdeditor-specific:
+  - tab close deletes the sidecar document;
+  - tabbar-harness;
+  - the live renderer file;
+  - the TabSystem critique;
+  - design-token sweep targets;
+  - the dev origin;
+  - the April media-zoom incident;
+  - the react-zoom-pan-pinch quirks;
+  - the `.env.backup*` ignore gap.
+- Browser protocol for this repo: `docs/BROWSER_AUTOMATION_AND_TESTING.md` § "Web-App Browser Automation Protocol" (2026-10-05), mirrored to kb [[projects/mdeditor/protocols/mdeditor-web-app-browser-automation-protocol]].
+
+## 2026-10-05 — UI pass 2 facts
+
+- The claude-in-chrome tab group lives inside the user's MAIN Chrome window (HWND 197788 at the time). `resize_window` and OS keys on it disturb the user. Use a dedicated window: `chrome.exe --profile-directory=Default --new-window <url>`, then drive it with `chrome-extension-ctl.ps1 -Action act|shot -Hwnd <new>` and `SetForegroundWindow` first.
+- Chrome's minimum window width is about 500px. A 390-CSS-px phone viewport comes from page zoom 150% on a ~601px window. Zoom persists per origin, so always reset it with `^0`. SendKeys strings must be sent one chord per call (`'^0^{ADD}'` is rejected).
+- `flushOnUnload` (pagehide, beforeunload, visibilitychange→hidden) used to send `documents` without a revision. The sidecar treats revision as optional, so any stale tab going hidden overwrote the whole array. Fixed 2026-10-05: the beacon echoes `serverRevision`.
+- Kit consumers that do not import `styles.css` must import `@abmex/ui/phosphor/mask.css` and `theme-transition.css` (0.6.2+), or `mask-fade` is silently absent.
+- Dev container picks up a re-vendored kit about 80s after `pnpm install` (compose watch rebuild). Check with `docker exec mdeditor-frontend-dev-1 grep version node_modules/@abmex/ui/package.json`.
+- NO Playwright, no headless browsers, no iframe viewport emulation (user, 2026-10-05).

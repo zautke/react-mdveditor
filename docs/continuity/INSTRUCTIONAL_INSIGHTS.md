@@ -207,3 +207,32 @@ _Append-only reusable patterns and lessons. Dated entries._
   returns N solutions. Three-way convergence is strong signal; divergence flags
   where to hedge (here: pick snapDOM but keep the adapter seam so
   modern-screenshot is a one-line swap).
+
+## 2026-10-05 — Promoted to global kb (pointers; entries above stay as written)
+
+- "Module not found in a container" (2026-10-05): promoted to [[reference/docker-desktop-dev-stack-gotchas-build-context-bind-mounts-proxies]] § triage order.
+- "Never stash in a tree you did not fully read" (2026-10-05), "Rescue before you repair" and "Archive tags…" (2026-07-26): promoted to [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]].
+- Promoted to [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]]:
+  - "An old test suite is the parity spec" and the fiber/callback-ref lesson (2026-10-05);
+  - "Baked-in tested", identity assertions and "Test doubles…" (2026-07-26);
+  - "A critique's detector tail is mostly noise" (2026-10-01).
+- "A blank page with zero console errors is a duplicate-React smell" (2026-10-04): promoted to [[reference/patterns/duplicate-react-instances-blank-page-and-cdn-element-mismatch]].
+- "PowerShell `@(@(a,b))` flattens" (2026-10-03): promoted to [[reference/patterns/tool-input-escape-corruption-and-scripted-bulk-edit-hazards]].
+- "Verify CSS against computed styles" (2026-10-03): promoted to [[reference/tailwind-v4-token-mechanics]] § "Cascade addendum 2026-10-05".
+- "`edit_note` append against a wrong identifier creates, not errors" (2026-10-01): promoted to [[instruction/instruction-update-node]].
+- "Whole-array state sync needs a revision" and "Never key adopt-new-data off a status transition" (2026-07-26): promoted to [[reference/patterns/whole-array-sync-needs-a-revision-not-a-size-check]].
+- "Testing UI in Claude-in-Chrome" (2026-07-24): promoted to [[reference/tools/web-app-browser-automation-gotchas-agent-driven]].
+- "Decoupled, refactorable UI utility shape" (2026-07-24): promoted to [[reference/tools/browser-image-clipboard-write-cross-browser]] § "Shape for reuse".
+- Not promoted, because kb already covers them:
+  - "Sub-agent gate that actually enforces" (2026-10-04): kb `critical-agent-protocols/monitor-every-subagent`.
+  - "Multi-modal research fan-out" (2026-07-24): already the kb-evolve skill pattern.
+- Not promoted, because they are project-specific:
+  - "Where is the design system" (2026-10-04);
+  - "God components…" (2026-10-01), which is covered by kb [[concept/composable-compound-components]].
+- Not promoted, by user rule: "Guard against sweeping secrets into commits" (2026-07-24).
+
+## 2026-10-05 — insights from UI pass 2
+
+- Lane agents ignore mid-flight messages until their next tool call. A ban (e.g. on Playwright) must be in the spawn prompt, not sent afterwards.
+- A lead review of lane diffs found 4 real defects that the lane gates passed: phone Switcher loss, focus loss on a `disabled` button during a transition, a misaligned rail meta, and the revisionless beacon. Read the diff yourself before reporting done.
+- Before closing or hiding any app tab, check what its unload handlers write. In this app, hiding a tab writes the whole documents array.

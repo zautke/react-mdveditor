@@ -105,6 +105,24 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
       A stale `design-system/ui/dist` made `tsc` report `onRenameTab` missing
       from source that declares it. `apps/tabbar-harness` already does this
 
+## UI pass 2 (2026-10-05)
+
+- [x] D1 browser protocol adapted (docs + kb), plus the no-Playwright correction
+- [x] D2 generic lessons promoted to global kb (13 new, 12 updated), with local pointers
+- [x] Paste bar removed
+- [x] Kit `mask-fade` folder plus utility, applied to the sheet strip and rail
+- [x] Folder tabs, light palette from the mockup, paper pane on the folder
+- [x] Icon orientation toggle grouped with the Switcher caret
+- [x] New split button in the toolbar; gear icon
+- [x] ThemeToggle exported (SMIL morph), slider, controller, pre-paint; hidden under `system`
+- [x] Viewport fill; 4 widths verified in real Chrome; phone drawer
+- [x] Edge capsule max(14px,2vw)
+- [x] Storage beacon carries revision (+ test)
+- [x] Final Fable conformance review: APPROVE WITH FIXES. The toolbar was hidden below lg while editing; it now sits above the pane row (verified at 390 in real Chrome). The review's Playwright items were rejected under the user's no-Playwright rule.
+- [ ] Commit kit worktree + app (when user asks)
+- [ ] User decision: stray docs `Untitled-34`, `DocC`
+- [ ] `docs/data-persistence.md` WAL statement stale (DELETE since 2026-07-26)
+
 ## Phosphor port — remediation (2026-10-05)
 
 - [x] 3-reviewer regression audit; kb incident + root unattested-claims entries
@@ -230,3 +248,7 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
 - `pnpm test` — 49 tests
 - `bash scripts/verify-persistence.sh` — 16 end-to-end assertions, both stacks
 - `make both-up` / `make list`
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]]; [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]]; [[reference/docker-desktop-dev-stack-gotchas-build-context-bind-mounts-proxies]] (Vite serve/preview); [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (import() interop). Local content above is unchanged._

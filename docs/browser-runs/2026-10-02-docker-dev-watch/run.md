@@ -59,3 +59,7 @@ First screenshot raced the forced dev-container recreation and showed a blank pa
 - `pnpm lint` — pass; emitted existing outdated `baseline-browser-mapping` data warning.
 - `pnpm build` — pass; emitted existing large-chunk warnings (>500 kB).
 - `docker compose -f compose.yml -f compose.dev.yml config --quiet` — pass.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/web-app-browser-automation-gotchas-agent-driven]] (recreate race, evidence privacy). Local content above is unchanged._

@@ -355,3 +355,7 @@ The refactored `EditorWithProview.tsx` should be **smaller** (removing hardcoded
 5. Zero browser console errors/warnings
 6. New document types can be added by creating 2 files + 1 barrel export modification
 7. `EditorWithProview.tsx` contains zero references to specific document types
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§1 coupling points, migration). Local content above is unchanged._

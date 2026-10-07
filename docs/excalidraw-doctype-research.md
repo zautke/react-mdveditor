@@ -87,3 +87,7 @@ For repeatable local verification, the same fixture is copied into:
 - https://github.com/excalidraw/excalidraw/releases/tag/v0.18.1
 - https://docs.excalidraw.com/
 - https://excalidraw-excalidraw.mintlify.app/api/types/data
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§3 Excalidraw). Local content above is unchanged._

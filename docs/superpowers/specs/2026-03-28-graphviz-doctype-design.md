@@ -126,3 +126,7 @@ pnpm build       # clean production build
 - Node click events / interactive graph exploration
 - DOT syntax highlighting in the editor pane (separate concern)
 - Undirected `graph {}` detection improvement (covered by priority 11 + brace heuristic)
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§2 DOT brace heuristic, §3 WASM). Local content above is unchanged._

@@ -5,6 +5,8 @@ _Last refreshed: 2026-10-05._
 
 ## Current goal
 
+- 2026-10-05: UI pass 2. The plan is `~/.claude/plans/resilient-skipping-snail.md`. The kit is at 0.6.4 with masks, folder tabs, theme toggle family and button group. The app has the toolbar regroup, phone drawer, capsule and viewport fill. Everything is uncommitted.
+
 **Port docdex onto the org design system (Phosphor, `@abmex/ui`).** The tab system is
 the first module: built in the kit, imported here (2026-10-04, uncommitted). The rest of
 the chrome follows in the Step 4 sweep. Supersedes the "Kiln Workbench" DESIGN.md and
@@ -81,3 +83,7 @@ phase notes below.
   configuration.
 - Reintroducing GSAP or `@panzoom/panzoom` (the April 2026 rewrite that
   destabilised the app; fully rewound — see REMEMBER.md).
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]] (no DOM test env). Local content above is unchanged._

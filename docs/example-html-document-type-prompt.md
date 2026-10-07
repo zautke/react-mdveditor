@@ -174,3 +174,7 @@ documentTypeRegistry.register(htmlPlugin)
 | **Total** | **2 new files** | **1 modified file** |
 
 Zero changes to `EditorWithProview.tsx` — that is the entire point of the plugin architecture.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§3 sandboxed iframe). Local content above is unchanged._

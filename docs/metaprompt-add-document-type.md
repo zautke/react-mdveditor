@@ -417,3 +417,7 @@ flowchart TB
     style Phase4 fill:#16213e,stroke:#e94560,color:#eee
     style Phase5 fill:#16213e,stroke:#ffd700,color:#eee
 ```
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]]; [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]] (reflection checklist). Local content above is unchanged._

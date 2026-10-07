@@ -344,3 +344,7 @@ Before final sign-off, verify these existing features are unaffected:
 | Browser Test Engineer | Pending | | `docs/implementation-evidence/` |
 | Code Reviewer | Pending | | `docs/implementation-evidence/` |
 | **Architect (Final)** | **Pending** | | All evidence verified |
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[concept/multi-agent-overseer-pattern]] (handoff template); [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (detect purity). Local content above is unchanged._
