@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { releaseNoTransition } from '@abmex/ui/theme-toggle'
 // Switch between Apps:
 import App from './components/markdown/EditorWithProview'
 // import App from './components/ui/DesignTokenDemo'  // Design token testing
@@ -22,3 +23,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </SidecarStatusProvider>
   </React.StrictMode>,
 )
+
+// The pre-paint snippet adds html.no-transition; drop it once the first frames are painted.
+releaseNoTransition()

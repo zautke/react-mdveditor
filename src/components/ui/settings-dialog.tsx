@@ -12,8 +12,9 @@
 
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
-import { X, Settings2, RotateCcw } from 'lucide-react'
+import { X, Settings, RotateCcw } from 'lucide-react'
 import { Tabs } from '@abmex/ui/tabs'
+import { ThemeTransitionSlider } from '@abmex/ui/theme-toggle'
 import { cn } from '@/lib/utils'
 import { useUserSettings } from '@/lib/user-settings'
 import { DEFAULT_SETTINGS } from '@/lib/user-settings-types'
@@ -111,7 +112,7 @@ function SettingsDialogBody({
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <Dialog.Title className="flex items-center gap-2 text-lg font-semibold text-foreground">
-          <Settings2 className="h-5 w-5 text-primary" />
+          <Settings className="h-5 w-5 text-primary" />
           Settings
         </Dialog.Title>
         <Dialog.Close asChild>
@@ -147,6 +148,10 @@ function SettingsDialogBody({
               <option value="system">System</option>
             </select>
           </div>
+          <ThemeTransitionSlider
+            value={settings.themeTransitionMs}
+            onValueChange={(ms) => updateSettings({ themeTransitionMs: ms })}
+          />
         </SettingsSection>
         <SettingsSection title="URL Documents">
           <SettingRow

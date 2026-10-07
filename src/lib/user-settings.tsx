@@ -11,6 +11,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
 import { loadState, saveState, subscribe } from '@/lib/storage'
 import { DEFAULT_SETTINGS } from '@/lib/user-settings-types'
+import { themeController } from '@/lib/theme'
 import type { UserSettings } from '@/lib/user-settings-types'
 
 // ── Storage key ─────────────────────────────────────────────────────
@@ -32,7 +33,12 @@ const UserSettingsContext = createContext<UserSettingsContextValue | null>(null)
 // ── Provider ────────────────────────────────────────────────────────
 
 export function UserSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS)
+  // Theme is seeded from the controller (localStorage mirror) so the first render
+  // agrees with the class the pre-paint snippet already put on <html>.
+  const [settings, setSettings] = useState<UserSettings>(() => ({
+    ...DEFAULT_SETTINGS,
+    theme: themeController.getState().preference,
+  }))
 
   // Hydrate persisted settings from the sidecar after mount, merged over
   // defaults so newly-added keys are backfilled. Writes made while the sidecar is

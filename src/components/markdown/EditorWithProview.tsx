@@ -1,7 +1,10 @@
 import { useState, useEffect, useId, DragEvent, memo, useRef, useCallback, createElement, useMemo, Suspense } from 'react'
-import { FilePlus2, Download, Settings2 } from 'lucide-react'
-import { ExpandToggleButton } from '@/components/ui/expand-toggle-button'
-import { Tabs, matchesShortcut, type SwitcherGroup, type SwitcherItem } from '@abmex/ui/tabs'
+import { FilePlus2, Download, Settings, PanelLeft } from 'lucide-react'
+import * as Dialog from '@radix-ui/react-dialog'
+import { EdgeCapsule } from '@/components/ui/edge-capsule'
+import { Tabs, matchesShortcut, useOverflowEdges, type SwitcherGroup, type SwitcherItem } from '@abmex/ui/tabs'
+import { ButtonGroup } from '@abmex/ui/button-group'
+import { ThemeToggle } from '@abmex/ui/theme-toggle'
 import { SortableSheetList, SortableRail, SortableTab } from '@abmex/ui/tabs/sortable'
 import { NewTabDropdown, type NewTabMenuItem } from '@braisenly/ui/new-tab-dropdown'
 import { Button } from '@/components/ui/button'
@@ -12,10 +15,11 @@ import { documentTypeRegistry } from '@/lib/document-types'
 import { validateFile } from '@/lib/file-validation'
 import { isHttpUrl } from '@/lib/url-validation'
 import { UrlInputModal } from '@/components/markdown/UrlInputModal'
-import { OpenInMdePanel } from '@/components/markdown/OpenInMdePanel'
 import { SettingsDialog } from '@/components/ui/settings-dialog'
 import { PersistenceStatus } from '@/components/ui/persistence-status'
 import { useUserSettings } from '@/lib/user-settings'
+import { useMediaQuery } from '@/lib/use-media-query'
+import { useResolvedTheme, useThemeTransitioning } from '@/lib/theme'
 import { fetchUrlContent } from '@/lib/url-fetch'
 import type { FetchUrlResult } from '@/lib/url-fetch'
 import { isExcalidrawContentValid } from '@/lib/excalidraw-file'
@@ -133,11 +137,11 @@ const InputPane = memo(({
     <section
       aria-label="Document source editor"
       className={cn(
-        "p-4 border-r border-border transition-all duration-400 ease-out",
+        "transition-all duration-400 ease-out",
         "will-change-[flex,opacity] transform-gpu backface-hidden",
         isExpanded
-          ? "flex-[0] w-0 min-w-0 opacity-0 overflow-hidden"
-          : "flex-1 opacity-100"
+          ? "flex-[0] w-0 min-w-0 p-0 border-0 opacity-0 overflow-hidden"
+          : "flex-1 p-4 border-r border-border opacity-100"
       )}
     >
       <div className="flex items-center mb-4">
@@ -312,7 +316,6 @@ function App() {
   const [documents, setDocuments] = useState<EditorDocument[]>([])
   const [activeDocId, setActiveDocId] = useState('')
   const [isExpanded, setIsExpanded] = useState(false)
-  const [arrowOpacity, setArrowOpacity] = useState(1)
   const [isDragging, setIsDragging] = useState(false)
   const [urlModalOpen, setUrlModalOpen] = useState(false)
   const [urlModalPrefill, setUrlModalPrefill] = useState('')
@@ -332,7 +335,16 @@ function App() {
 
   // ── User settings ───────────────────────────────────────────────
   const { settings, updateSettings } = useUserSettings()
-  const tabOrientation = settings.tabOrientation
+  const resolvedTheme = useResolvedTheme()
+  const themeTransitioning = useThemeTransitioning()
+  // Breakpoints match Tailwind sm (640) and lg (1024).
+  const isPhone = useMediaQuery('(max-width: 639.98px)')
+  const isSplit = useMediaQuery('(min-width: 1024px)')
+  // Phones always use the rail (as a drawer) without overwriting the saved setting.
+  const tabOrientation = isPhone ? 'vertical' : settings.tabOrientation
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const toolbarOverflow = useOverflowEdges('x')
   const [railFilter, setRailFilter] = useState('')
   const [switcherOpen, setSwitcherOpen] = useState(false)
 
@@ -488,7 +500,8 @@ function App() {
           kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
           persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
         })))
-        if (savedActive) setActiveDocId(savedActive)
+        // A missing or stale active id would leave no tab selected and no panel rendered.
+        setActiveDocId(savedDocs.some(doc => doc.id === savedActive) ? savedActive : (savedDocs[0]?.id ?? ''))
       } else {
         // Nothing to restore (first run, or storage is offline with an empty buffer):
         // only now do we create the starter document. It is NOT persisted until the
@@ -633,11 +646,7 @@ function App() {
   // ── Event handlers ──────────────────────────────────────────────
 
   const toggleExpanded = useCallback(() => {
-    setArrowOpacity(0)
-    setTimeout(() => {
-      setIsExpanded(prev => !prev)
-      setArrowOpacity(1)
-    }, 150)
+    setIsExpanded(prev => !prev)
   }, [])
 
   const handleDragEnter = useCallback((e: DragEvent<HTMLDivElement>) => {
@@ -795,7 +804,19 @@ function App() {
 
   const handleTabChange = useCallback((tabId: string) => {
     setActiveDocId(tabId)
+    setDrawerOpen(false)
   }, [])
+
+  // The drawer is modal: everything outside its portal is inert while it is open.
+  useEffect(() => {
+    const root = document.getElementById('root')
+    if (!root || !drawerOpen) return
+    root.inert = true
+    return () => { root.inert = false }
+  }, [drawerOpen])
+
+  // Leaving the phone layout closes the drawer so the inline rail takes over.
+  useEffect(() => { if (!isPhone) setDrawerOpen(false) }, [isPhone])
 
   const handleDeleteTab = useCallback((tabId: string) => {
     if (documents.length <= 1) return
@@ -955,25 +976,40 @@ function App() {
       onNewTab={() => handleNewTab('markdown')}
       menuItems={newTabMenuItems}
       newButtonClassName="app-icon-button app-icon-button-segment"
-      orientation={tabOrientation}
+      orientation="horizontal"
     />
   )
 
               const renderTab = (t: typeof tabs[number], rail: boolean) => (
                 <SortableTab key={t.id} value={t.id} color={t.color}>
-                  {t.icon}
+                  {/* Sheet tabs lead with the kind chip (folder-tab mockup); the rail keeps the icon */}
+                  {rail ? t.icon : <Tabs.Tab.Chip>{KIND_CODE[t.kind] ?? t.kind}</Tabs.Tab.Chip>}
                   <Tabs.Tab.Label onRename={(name) => handleRenameTab(t.id, name)}>{t.label}</Tabs.Tab.Label>
-                  {!rail && <Tabs.Tab.Chip>{KIND_CODE[t.kind] ?? t.kind}</Tabs.Tab.Chip>}
                   {t.closable && <Tabs.Tab.Close onClose={() => handleDeleteTab(t.id)} />}
                   {rail && <Tabs.Tab.Meta>{t.kindLabel}</Tabs.Tab.Meta>}
                 </SortableTab>
               )
 
+  const railList = (
+    <SortableRail
+      items={tabIds}
+      onReorder={handleReorderTabs}
+      getLabel={tabLabel}
+      aria-label="Document tabs"
+      filter={railFilter}
+      onFilterChange={setRailFilter}
+    >
+      <Tabs.RailGroup label="Open" meta={String(tabs.length)}>
+        {railTabs.map(t => renderTab(t, true))}
+      </Tabs.RailGroup>
+    </SortableRail>
+  )
+
   return (
     <main
       id="main-content"
       aria-label="Markdown editor application"
-      className="flex flex-col h-screen font-sans relative bg-background text-foreground"
+      className="flex flex-col h-dvh w-full overflow-hidden font-sans relative bg-ph-page text-foreground"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -993,44 +1029,51 @@ function App() {
         tabIndex={-1}
       />
 
-      {/* Open-in-MDE quick-capture strip — text → new document */}
-      <OpenInMdePanel onOpenInMde={createDocFromText} />
+      {!activeUsesCanvasLayout && (
+        <EdgeCapsule
+          pressed={!isExpanded}
+          onClick={toggleExpanded}
+          label={isExpanded ? 'Show editor' : 'Hide editor'}
+          // Phones: an invisible 40px hit area beyond the thin visible grip.
+          className="max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:left-0 max-sm:before:w-10 max-sm:before:content-['']"
+        />
+      )}
 
-      {/* Main content area */}
-      <div className="flex flex-1 overflow-hidden" role="group" aria-label="Editor and preview panes">
-        {!activeUsesCanvasLayout && (
-          <InputPane
-            content={activeContent}
-            onContentChange={handleContentChange}
-            onPaste={handlePaste}
-            isExpanded={isExpanded}
-            editorId={`${editorId}-textarea`}
-          />
-        )}
-
-        <div className="flex-1 flex flex-col relative overflow-hidden">
-          {!activeUsesCanvasLayout && (
-            <div className="absolute left-0 top-0 bottom-0 w-16 flex items-center justify-center bg-gradient-to-r from-foreground/[0.04] to-transparent z-10">
-              <ExpandToggleButton
-                isExpanded={isExpanded}
-                onClick={toggleExpanded}
-                opacity={arrowOpacity}
-              />
-            </div>
-          )}
-
-          {/* File toolbar + Tab System */}
-          <div className={cn(
-            "flex-1 flex flex-col overflow-hidden",
-            activeUsesCanvasLayout ? "pl-0" : "pl-16",
-          )}>
-            {/* File toolbar row — right-justified icon control panel */}
-            <div
-              role="toolbar"
-              aria-label="Document actions"
-              aria-orientation="horizontal"
-              className="flex items-center justify-end gap-1 px-2 py-1.5 border-b border-border"
-            >
+      <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
+        {/* Toolbar + panes. The left inset reserves the capsule's width; the toolbar sits
+            above the pane row so it stays visible when the editor takes the row below lg. */}
+        <div className={cn('flex flex-1 min-h-0 flex-col', !activeUsesCanvasLayout && 'pl-[max(14px,2vw)]')}>
+          {/* File toolbar row — right-justified icon control panel; scrolls with edge fades on phones */}
+          <div
+            ref={toolbarOverflow.ref}
+            role="toolbar"
+            aria-label="Document actions"
+            aria-orientation="horizontal"
+            className={cn(
+              "flex items-center justify-end gap-1 px-2 py-1.5",
+              "max-sm:justify-start max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:mask-fade",
+              "max-sm:[&_button]:min-h-10 max-sm:[&_button]:min-w-10",
+            )}
+          >
+            <ButtonGroup aria-label="Tab layout" className="mr-1 shrink-0">
+              {/* Phones drop the direction toggles for the drawer trigger; the jump menu stays */}
+              {isPhone ? (
+                <Dialog.Trigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex size-9 items-center justify-center cursor-pointer"
+                    aria-label="Show document list"
+                  >
+                    <PanelLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </Dialog.Trigger>
+              ) : (
+                <Tabs.OrientationToggle
+                  value={tabOrientation}
+                  onValueChange={(v) => updateSettings({ tabOrientation: v })}
+                  itemLabels={{ horizontal: 'Horizontal tabs', vertical: 'Vertical tabs' }}
+                />
+              )}
               <Tabs.Switcher
                 groups={switcherGroups}
                 value={activeDocId}
@@ -1038,112 +1081,143 @@ function App() {
                 shortcut={SWITCHER_SHORTCUT}
                 open={switcherOpen}
                 onOpenChange={setSwitcherOpen}
+                triggerClassName="size-9"
               />
-              <Tabs.OrientationToggle
-                value={tabOrientation}
-                onValueChange={(v) => updateSettings({ tabOrientation: v })}
-                className="mr-1"
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={handleAddFile}
-                    className={cn(
-                      "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
-                    )}
-                    aria-label="Upload file to new tab"
-                  >
-                    <FilePlus2 aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Upload file</p>
-                </TooltipContent>
-              </Tooltip>
+            </ButtonGroup>
+            <div className="mr-1 shrink-0">{newTabControl}</div>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={handleSave}
-                    className={cn(
-                      "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
-                    )}
-                    aria-label={`Download ${activeDoc?.title || 'document'} as file`}
-                  >
-                    <Download aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Download file</p>
-                </TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setSettingsOpen(true)}
-                    className={cn(
-                      "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
-                    )}
-                    aria-label="Open settings"
-                  >
-                    <Settings2 aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Settings</p>
-                </TooltipContent>
-              </Tooltip>
-            </div>
-
-            <Tabs
-              value={activeDocId}
-              onValueChange={handleTabChange}
-              orientation={tabOrientation}
-              density="compact"
-              className={cn('flex-1 min-h-0 flex', tabOrientation === 'horizontal' ? 'flex-col' : 'flex-row')}
-            >
-              {tabOrientation === 'horizontal' ? (
-                <SortableSheetList items={tabIds} onReorder={handleReorderTabs} getLabel={tabLabel} aria-label="Document tabs" after={newTabControl}>
-                  {tabs.map(t => renderTab(t, false))}
-                </SortableSheetList>
-              ) : (
-                <SortableRail
-                  items={tabIds}
-                  onReorder={handleReorderTabs}
-                  getLabel={tabLabel}
-                  aria-label="Document tabs"
-                  filter={railFilter}
-                  onFilterChange={setRailFilter}
-                  after={newTabControl}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleAddFile}
+                  className={cn(
+                    "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
+                  )}
+                  aria-label="Upload file to new tab"
                 >
-                  <Tabs.RailGroup label="Open" meta={String(tabs.length)}>
-                    {railTabs.map(t => renderTab(t, true))}
-                  </Tabs.RailGroup>
-                </SortableRail>
-              )}
-              <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
-                {documents.map(doc => (
-                  <Tabs.Panel key={doc.id} value={doc.id} keepMounted={false} className="h-full overflow-auto">
-                    <RenderPane
-                      content={doc.content}
-                      kind={doc.kind}
-                      documentId={doc.id}
-                      onContentChange={(next) => handleDocumentContentChange(doc.id, next)}
-                    />
-                  </Tabs.Panel>
-                ))}
-              </div>
-            </Tabs>
+                  <FilePlus2 aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Upload file</p>
+              </TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleSave}
+                  className={cn(
+                    "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
+                  )}
+                  aria-label={`Download ${activeDoc?.title || 'document'} as file`}
+                >
+                  <Download aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Download file</p>
+              </TooltipContent>
+            </Tooltip>
+
+            {/* Hidden under 'system': the OS owns the theme until the user picks one */}
+            {settings.theme !== 'system' && (
+              <ThemeToggle
+                theme={resolvedTheme}
+                isTransitioning={themeTransitioning}
+                onToggle={() => updateSettings({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' })}
+                className="app-icon-button app-icon-button-surface icon-button-unified cursor-pointer shrink-0"
+              />
+            )}
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setSettingsOpen(true)}
+                  className={cn(
+                    "app-icon-button app-icon-button-surface icon-button-unified cursor-pointer",
+                  )}
+                  aria-label="Open settings"
+                >
+                  <Settings aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Settings</p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+
+          {/* Main content area */}
+          <div className="flex flex-1 min-h-0 overflow-hidden" role="group" aria-label="Editor and preview panes">
+            {!activeUsesCanvasLayout && (
+              <InputPane
+                content={activeContent}
+                onContentChange={handleContentChange}
+                onPaste={handlePaste}
+                isExpanded={isExpanded}
+                editorId={`${editorId}-textarea`}
+              />
+            )}
+
+            {/* Below lg, an open editor takes the whole row; the capsule swaps to the preview */}
+            <div className={cn('flex-1 flex flex-col relative overflow-hidden', !isSplit && !isExpanded && !activeUsesCanvasLayout && 'hidden')}>
+              <Tabs
+                value={activeDocId}
+                onValueChange={handleTabChange}
+                orientation={tabOrientation}
+                density="compact"
+                className={cn('flex-1 min-h-0 flex', tabOrientation === 'horizontal' ? 'flex-col' : 'flex-row')}
+              >
+                {tabOrientation === 'horizontal' ? (
+                  <SortableSheetList items={tabIds} onReorder={handleReorderTabs} getLabel={tabLabel} aria-label="Document tabs">
+                    {tabs.map(t => renderTab(t, false))}
+                  </SortableSheetList>
+                ) : isPhone ? (
+                  // Phone: the rail is a slide-over drawer, portalled as a sibling of the app root.
+                  <Dialog.Portal>
+                    <Dialog.Overlay className="fixed inset-0 z-(--z-drawer) bg-ph-backdrop data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-reduce:animate-none" />
+                    <Dialog.Content
+                      ref={drawerRef}
+                      aria-describedby={undefined}
+                      onOpenAutoFocus={(e) => {
+                        e.preventDefault()
+                        drawerRef.current?.querySelector<HTMLElement>('[role="tab"]')?.focus()
+                      }}
+                      className={cn(
+                        "fixed inset-y-0 left-0 z-(--z-drawer) flex w-[min(85vw,20rem)] flex-col bg-ph-folder shadow-xl",
+                        "data-[state=open]:animate-in data-[state=open]:slide-in-from-left data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left motion-reduce:animate-none",
+                        "[&_[role=tab]]:min-h-10",
+                      )}
+                    >
+                      <Dialog.Title className="sr-only">Documents</Dialog.Title>
+                      {railList}
+                    </Dialog.Content>
+                  </Dialog.Portal>
+                ) : railList}
+                <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
+                  {documents.map(doc => (
+                    <Tabs.Panel key={doc.id} value={doc.id} keepMounted={false} className="h-full overflow-auto">
+                      <RenderPane
+                        content={doc.content}
+                        kind={doc.kind}
+                        documentId={doc.id}
+                        onContentChange={(next) => handleDocumentContentChange(doc.id, next)}
+                      />
+                    </Tabs.Panel>
+                  ))}
+                </div>
+              </Tabs>
+            </div>
           </div>
         </div>
-      </div>
+      </Dialog.Root>
 
       {/* ARIA: Live region for preview status announcements */}
       <div

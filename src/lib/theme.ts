@@ -1,49 +1,47 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { createThemeController, type ThemeController } from '@abmex/ui/theme-toggle'
+import { THEME_STORAGE_KEY } from '@/lib/theme-storage-key'
 
 /**
- * App colour theme. Phosphor (via @abmex/ui) is dark unless the root carries
- * `.light`, so the resolved theme is always written as an explicit class.
- * `index.html` ships `class="light"` so the first paint matches the default.
+ * App colour theme, delegated to the @abmex/ui theme controller. The controller
+ * writes `.light`/`.dark` on <html>, tracks the OS while the preference is
+ * 'system', runs the `theme-transitioning` choreography and mirrors
+ * `{ pref, resolved }` to localStorage under THEME_STORAGE_KEY, which the
+ * pre-paint snippet in index.html reads so the first paint is already right.
  */
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
 
-const DARK_QUERY = '(prefers-color-scheme: dark)'
+export const themeController: ThemeController = createThemeController({
+  attribute: 'class',
+  storageKey: THEME_STORAGE_KEY,
+})
 
-export function resolveTheme(preference: ThemePreference): ResolvedTheme {
-  if (preference !== 'system') return preference
-  return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light'
-}
-
-export function applyTheme(theme: ResolvedTheme): void {
-  const root = document.documentElement
-  root.classList.toggle('light', theme === 'light')
-  root.classList.toggle('dark', theme === 'dark')
-  root.style.colorScheme = theme
-}
-
-/** Applies the preference and follows OS changes while it is 'system'. */
-export function useApplyThemePreference(preference: ThemePreference): void {
+/**
+ * Applies the persisted preference and transition duration. The settings state is
+ * seeded from the controller, so this is a no-op on first render and only fires on
+ * a real change (user action, or the sidecar disagreeing with the local mirror).
+ */
+export function useApplyThemePreference(preference: ThemePreference, transitionMs: number): void {
   useEffect(() => {
-    applyTheme(resolveTheme(preference))
-    if (preference !== 'system') return
-    const media = window.matchMedia(DARK_QUERY)
-    const onChange = () => applyTheme(resolveTheme('system'))
-    media.addEventListener('change', onChange)
-    return () => media.removeEventListener('change', onChange)
+    document.documentElement.style.setProperty('--theme-transition-duration', `${transitionMs}ms`)
+  }, [transitionMs])
+
+  useEffect(() => {
+    if (themeController.getState().preference !== preference) themeController.setPreference(preference)
   }, [preference])
 }
 
-function subscribe(onChange: () => void): () => void {
-  const observer = new MutationObserver(onChange)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  return () => observer.disconnect()
-}
-
-const readTheme = (): ResolvedTheme =>
-  document.documentElement.classList.contains('light') ? 'light' : 'dark'
+const subscribe = (onChange: () => void) => themeController.subscribe(onChange)
+const readResolved = (): ResolvedTheme => themeController.getState().resolved
+const readTransitioning = (): boolean => themeController.getState().isTransitioning
 
 /** The theme currently applied to the document (for canvases that need JS colours). */
 export function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(subscribe, readTheme, () => 'light')
+  return useSyncExternalStore(subscribe, readResolved, () => 'light')
+}
+
+/** True while `html.theme-transitioning` is set. */
+export function useThemeTransitioning(): boolean {
+  return useSyncExternalStore(subscribe, readTransitioning, () => false)
 }

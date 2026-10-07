@@ -1,9 +1,11 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
-import { Braces, Code2, FileText, LayoutTemplate, Workflow } from "lucide-react"
-import { Tabs } from "@abmex/ui/tabs"
-import { SortableSheetList, SortableTab } from "@abmex/ui/tabs/sortable"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Braces, Code2, Download, FilePlus2, FileText, LayoutTemplate, Settings, Workflow } from "lucide-react"
+import { Tabs, type SwitcherGroup, type TabsOrientation } from "@abmex/ui/tabs"
+import { SortableRail, SortableSheetList, SortableTab } from "@abmex/ui/tabs/sortable"
+import { ButtonGroup } from "@abmex/ui/button-group"
+import { ThemeToggle } from "@abmex/ui/theme-toggle"
 import { NewTabDropdown, type NewTabMenuItem } from "@braisenly/ui/new-tab-dropdown"
 
 type HarnessKind = "markdown" | "mermaid" | "html" | "react"
@@ -86,43 +88,85 @@ export function TabbarHarness() {
     })
   }, [])
 
+  // Toolbar state mirrors docdex: orientation, switcher, theme (local only in the harness).
+  const [orientation, setOrientation] = useState<TabsOrientation>("horizontal")
+  const [theme, setTheme] = useState<"light" | "dark">("light")
+  useEffect(() => {
+    document.documentElement.classList.toggle("light", theme === "light")
+    document.documentElement.classList.toggle("dark", theme === "dark")
+  }, [theme])
+  const switcherGroups = useMemo<SwitcherGroup[]>(
+    () => [{ label: "Open", items: items.map((item) => ({ value: item.id, label: item.label, meta: KIND_META[item.kind].label })) }],
+    [items],
+  )
+
   const ids = useMemo(() => items.map((item) => item.id), [items])
   const labelOf = useCallback((id: string) => items.find((item) => item.id === id)?.label ?? id, [items])
+
+  const tabNodes = items.map((item) => {
+    const meta = KIND_META[item.kind]
+    const Icon = meta.icon
+    return (
+      <SortableTab key={item.id} value={item.id} color={meta.color} disabled={item.disabled}>
+        <Icon className="h-3.5 w-3.5 shrink-0" data-slot="icon" aria-hidden="true" />
+        <Tabs.Tab.Label onRename={(name) => renameTab(item.id, name)}>{item.label}</Tabs.Tab.Label>
+        <Tabs.Tab.Chip>{meta.code}</Tabs.Tab.Chip>
+        {items.length > 1 && item.closable !== false && !item.disabled && (
+          <Tabs.Tab.Close onClose={() => deleteTab(item.id)} />
+        )}
+      </SortableTab>
+    )
+  })
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl items-start px-3 py-12 sm:px-6">
       <section className="w-full min-w-0" aria-label="Tabbar development harness">
         <h1 className="sr-only">Tabbar isolation harness</h1>
-        <Tabs value={activeTab} onValueChange={setActiveTab} density="compact" className="flex w-full min-w-0 flex-col">
-          <SortableSheetList
-            items={ids}
-            onReorder={reorderTabs}
-            getLabel={labelOf}
-            aria-label="Document tabs"
-            after={(
-              <NewTabDropdown
-                onNewTab={() => addTab("markdown")}
-                menuItems={menuItems}
-                newButtonClassName="inline-flex h-7 w-7 items-center justify-center"
-                orientation="horizontal"
-              />
-            )}
-          >
-            {items.map((item) => {
-              const meta = KIND_META[item.kind]
-              const Icon = meta.icon
-              return (
-                <SortableTab key={item.id} value={item.id} color={meta.color} disabled={item.disabled}>
-                  <Icon className="h-3.5 w-3.5 shrink-0" data-slot="icon" aria-hidden="true" />
-                  <Tabs.Tab.Label onRename={(name) => renameTab(item.id, name)}>{item.label}</Tabs.Tab.Label>
-                  <Tabs.Tab.Chip>{meta.code}</Tabs.Tab.Chip>
-                  {items.length > 1 && item.closable !== false && !item.disabled && (
-                    <Tabs.Tab.Close onClose={() => deleteTab(item.id)} />
-                  )}
-                </SortableTab>
-              )
-            })}
-          </SortableSheetList>
+        {/* Same toolbar order as docdex: [orientation | switcher] [new] [upload][download] [theme] [settings] */}
+        <div role="toolbar" aria-label="Document actions" className="mb-2 flex items-center justify-end gap-1">
+          <ButtonGroup aria-label="Tab layout" className="mr-1">
+            <Tabs.OrientationToggle
+              value={orientation}
+              onValueChange={setOrientation}
+              itemLabels={{ horizontal: "Horizontal tabs", vertical: "Vertical tabs" }}
+            />
+            <Tabs.Switcher groups={switcherGroups} value={activeTab} onSelect={setActiveTab} triggerClassName="size-9" />
+          </ButtonGroup>
+          <div className="mr-1">
+            <NewTabDropdown
+              onNewTab={() => addTab("markdown")}
+              menuItems={menuItems}
+              newButtonClassName="inline-flex h-7 w-7 items-center justify-center"
+              orientation="horizontal"
+            />
+          </div>
+          <button type="button" aria-label="Upload file to new tab" className="inline-flex size-9 items-center justify-center">
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button type="button" aria-label="Download document as file" className="inline-flex size-9 items-center justify-center">
+            <Download className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <ThemeToggle theme={theme} onToggle={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} />
+          <button type="button" aria-label="Open settings" className="inline-flex size-9 items-center justify-center">
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+          orientation={orientation}
+          density="compact"
+          className={`flex w-full min-w-0 ${orientation === "horizontal" ? "flex-col" : "flex-row"}`}
+        >
+          {orientation === "horizontal" ? (
+            <SortableSheetList items={ids} onReorder={reorderTabs} getLabel={labelOf} aria-label="Document tabs">
+              {tabNodes}
+            </SortableSheetList>
+          ) : (
+            <SortableRail items={ids} onReorder={reorderTabs} getLabel={labelOf} aria-label="Document tabs">
+              {tabNodes}
+            </SortableRail>
+          )}
           {items.map((item) => (
             <Tabs.Panel key={item.id} value={item.id} keepMounted={false}>
               <div data-testid="tab-content-shell" className="min-h-64 border border-ph-border bg-ph-surface-2 p-6">

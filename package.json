@@ -20,7 +20,7 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "dependencies": {
-    "@abmex/ui": "file:vendor/abmex-ui-0.5.0.tgz",
+    "@abmex/ui": "file:vendor/abmex-ui-0.6.4.tgz",
     "@braisenly/ui": "workspace:*",
     "@codesandbox/sandpack-react": "^2.20.0",
     "@dnd-kit/core": "^6.3.1",

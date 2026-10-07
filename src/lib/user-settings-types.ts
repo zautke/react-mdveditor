@@ -24,10 +24,13 @@ export interface UserSettings {
   tabOrientation: 'horizontal' | 'vertical'
   /** Colour theme; 'system' follows the OS. */
   theme: 'light' | 'dark' | 'system'
+  /** Light/dark cross-fade duration in ms (150–1000). */
+  themeTransitionMs: number
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   urlDragAutoFetch: false,
   tabOrientation: 'horizontal',
-  theme: 'light',
+  theme: 'system',
+  themeTransitionMs: 550,
 }

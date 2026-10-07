@@ -12,6 +12,8 @@
 @import "@abmex/ui/phosphor/phosphor.fonts.css";
 @import "@abmex/ui/phosphor/phosphor.tailwind.css";
 @import "@abmex/ui/phosphor/adapters/shadcn.css";
+@import "@abmex/ui/phosphor/mask.css";
+@import "@abmex/ui/phosphor/theme-transition.css";
 /* The kit ships Tailwind classes in its dist; Tailwind skips node_modules unless told. */
 @source "../../node_modules/@abmex/ui/dist";
 @source "../../design-system/ui/src";
@@ -70,6 +72,9 @@
   --icon-button-glyph-size: calc(var(--spacing) * 4);
   --icon-button-gap: var(--spacing);
 
+  /* Edge capsule sits above the panes (max z 25); the phone drawer above it; dialogs above both */
+  --z-capsule: 30;
+  --z-drawer: 40;
   --z-dropdown: 50;
   --z-sticky: 100;
   --z-fixed: 150;
@@ -85,7 +90,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-ph-page text-foreground;
   }
 }
 
