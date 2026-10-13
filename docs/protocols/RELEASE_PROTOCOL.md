@@ -86,6 +86,11 @@ Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-po
   | `development` merged into `main` | MINOR + 1 | PATCH → 0, BUILD → 0 (SemVer convention; assumed) |
   | Breaking change | MAJOR — unchanged by this policy | — |
 
+- **Deterministic, non-negotiable:** `package.json` `version` is updated in the same step as every bump and
+  immediately afterwards mirrors **exactly** the current deployed release version **in full** (every component,
+  BUILD included); never ahead of or behind what is deployed. Where a toolchain demands strict SemVer, BUILD is
+  written as `MAJOR.MINOR.PATCH+BUILD`.
+
 - **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
   the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before
   any merge into `main` is allowed. Noted here only; design deferred.
