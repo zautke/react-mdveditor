@@ -120,3 +120,7 @@ There is still one conflicting signal that the next agent should re-check:
 - Validate the restored Motion-based checkpoint in the exact browser instance the user is looking at.
 - Do not improve the animation yet.
 - First prove parity with the rewind checkpoint and get user confirmation that the visible app matches expectations.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/preserve-the-working-baseline-scope-churn-and-rewind]]. Local content above is unchanged._

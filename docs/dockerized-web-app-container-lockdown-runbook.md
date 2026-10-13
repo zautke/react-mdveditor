@@ -155,3 +155,7 @@ If TLS on the Docker daemon is required, prefer it only when SSH cannot satisfy 
 - Recent macOS releases can block non-interactive trust-store modification.
 - For machine-wide trust at scale, use a real deployment path: MDM, profile management, or a public CA on a real domain.
 
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[runbooks/dockerized-web-app-container-lockdown-runbook]] (already global; [[this]] file is a mirror). Local content above is unchanged._

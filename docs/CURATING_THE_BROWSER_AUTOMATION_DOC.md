@@ -184,3 +184,4 @@ Before committing any update to the main document:
 | Date | Author | Change | Run Reference |
 |------|--------|--------|---------------|
 | 2026-02-14 | Claude (initial) | Created document with 3 test runs' worth of findings | All 2026-02-14 runs |
+| 2026-10-05 | Claude (lane-d) | APPEND: "Web-App Browser Automation Protocol" section adapted from kb global SSoT (profile audit, gates 1–8, real-state rule, payload skeleton, state/CSS probes, inert/Escape gotchas, failure rows 12–15, extension-only N/A) | None yet (protocol adaptation) |

@@ -152,3 +152,7 @@ test-results/
   r3-08-reload.png
   r3-09-final.png
 ```
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/web-app-browser-automation-gotchas-agent-driven]] (native setter, async render wait). Local content above is unchanged._

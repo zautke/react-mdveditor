@@ -8,10 +8,18 @@
 .trees
 dist
 logs
-node_modules
+# Every workspace node_modules (root, design-system/*, apps/*): host links
+# must never overwrite the image install during `COPY . .`.
+**/node_modules
 sidecar/.venv
 test-results
 
+# Timestamped .env snapshots. `.env` itself is deliberately NOT ignored: the
+# production bundle is built inside the image and vite's loadEnv reads
+# VITE_MDE_APP_ORIGIN / VITE_MDE_EXTRACT_PATH from it, so excluding it would
+# silently ship a differently-configured build. Stale backups have no such
+# role and must not be baked in.
+.env.backup-*
 # The daemon is remote (ssh://adagio), so the whole build context is uploaded
 # over SSH on every build. None of the following is needed to build the app.
 .cache

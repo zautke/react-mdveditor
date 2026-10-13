@@ -23,7 +23,7 @@ test('refuses to run the development server away from adagio', async () => {
   )
 })
 
-test('starts and health-verifies only the db-sidecar service', async () => {
+test('starts the db and module sidecars and health-verifies the db', async () => {
   const calls = []
   await ensureAdagioSidecar({
     hostname: 'adagio',
@@ -38,5 +38,6 @@ test('starts and health-verifies only the db-sidecar service', async () => {
     '--detach',
     '--wait',
     'db-sidecar',
+    'module-sidecar',
   ]])
 })

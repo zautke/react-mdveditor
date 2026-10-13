@@ -14,6 +14,7 @@ import test, { beforeEach } from 'node:test'
 
 import {
   __resetForTests,
+  flushOnUnload,
   getStateRevision,
   hydrateAll,
   loadState,
@@ -298,4 +299,25 @@ test('buffered offline work is flushed once the sidecar returns', async () => {
 
   assert.ok(server.state.documents.some(d => d.id === 'made-offline'))
   assert.equal(pendingKeys().length, 0, 'the buffer is dropped once it is safely stored')
+})
+
+test('the unload beacon carries the read revision, so a stale tab cannot overwrite documents', async () => {
+  install(makeServer({ documents: [doc('a')] }))
+  await hydrateAll()
+  const sent = []
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { sendBeacon: (url, blob) => { sent.push({ url, blob }); return true } },
+  })
+  try {
+    flushOnUnload('documents', [doc('a', 'stale')])
+    assert.equal(sent.length, 1)
+    const body = JSON.parse(await sent[0].blob.text())
+    assert.equal(body.revision, 0, 'documents beacon must echo the revision read at hydrate')
+    flushOnUnload('activeDocId', 'a')
+    assert.equal(JSON.parse(await sent[1].blob.text()).revision, undefined)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+  }
 })

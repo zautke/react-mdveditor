@@ -12,7 +12,9 @@
 
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Switch from '@radix-ui/react-switch'
-import { X, Settings2, RotateCcw } from 'lucide-react'
+import { X, Settings, RotateCcw } from 'lucide-react'
+import { Tabs } from '@abmex/ui/tabs'
+import { ThemeTransitionSlider } from '@abmex/ui/theme-toggle'
 import { cn } from '@/lib/utils'
 import { useUserSettings } from '@/lib/user-settings'
 import { DEFAULT_SETTINGS } from '@/lib/user-settings-types'
@@ -110,7 +112,7 @@ function SettingsDialogBody({
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
         <Dialog.Title className="flex items-center gap-2 text-lg font-semibold text-foreground">
-          <Settings2 className="h-5 w-5 text-primary" />
+          <Settings className="h-5 w-5 text-primary" />
           Settings
         </Dialog.Title>
         <Dialog.Close asChild>
@@ -129,6 +131,28 @@ function SettingsDialogBody({
 
       {/* Settings sections */}
       <div className="space-y-6">
+        <SettingsSection title="Appearance">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <label htmlFor="setting-theme" className="text-sm font-medium text-foreground">Theme</label>
+              <p className="text-xs text-muted-foreground">Light, dark, or follow the system setting.</p>
+            </div>
+            <select
+              id="setting-theme"
+              value={settings.theme}
+              onChange={(e) => updateSettings({ theme: e.target.value as UserSettings['theme'] })}
+              className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+            </select>
+          </div>
+          <ThemeTransitionSlider
+            value={settings.themeTransitionMs}
+            onValueChange={(ms) => updateSettings({ themeTransitionMs: ms })}
+          />
+        </SettingsSection>
         <SettingsSection title="URL Documents">
           <SettingRow
             id="setting-url-auto-fetch"
@@ -137,6 +161,15 @@ function SettingsDialogBody({
             checked={settings.urlDragAutoFetch}
             onCheckedChange={toggle('urlDragAutoFetch')}
           />
+        </SettingsSection>
+        <SettingsSection title="Tabs">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-foreground">Tab bar layout</p>
+              <p className="text-xs text-muted-foreground">Sheets across the top, or an index rail down the side.</p>
+            </div>
+            <Tabs.OrientationToggle value={settings.tabOrientation} onValueChange={(v) => updateSettings({ tabOrientation: v })} />
+          </div>
         </SettingsSection>
       </div>
 

@@ -1,0 +1,15 @@
+{
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font-size",
+        "value": "1rem",
+        "createdAt": "2026-10-01T23:53:42.396Z",
+        "reason": "DESIGN.md Typography: 'Rendered markdown body is 1rem / 1.6' — documented step, detector reads only the frontmatter ramp"
+      }
+    ]
+  }
+}

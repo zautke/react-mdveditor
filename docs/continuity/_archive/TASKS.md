@@ -375,3 +375,7 @@ G0 → G1 → G2 → G3 → G4-* → G5-*
 | G4: Build | 2-3 | 7 min |
 | G5: Verify | 10 | 29 min |
 | **Total** | **22 tasks** | **~1.5 hours** |
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (G4b WASM fixes); [[reference/patterns/preserve-the-working-baseline-scope-churn-and-rewind]]. Local content above is unchanged._

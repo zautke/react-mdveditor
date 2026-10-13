@@ -186,3 +186,7 @@ Each agent produces specific artifacts stored in `docs/implementation-evidence/`
 | QA Engineer | `baseline-build.txt`, `final-build.txt`, `bundle-comparison.md` |
 | Browser Test Engineer | `test-01-*.png` through `test-17-*.png` -- screenshots per test case |
 | Code Reviewer | `code-review-summary.md`, `coupling-points-diff.md` |
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[concept/multi-agent-overseer-pattern]] (handoff template addendum). Local content above is unchanged._

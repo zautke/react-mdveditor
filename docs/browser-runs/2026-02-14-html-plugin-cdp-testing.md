@@ -420,3 +420,7 @@ Run this at the end of every test session. Any errors or warnings indicate a reg
 - **Empty HTML**: Look for StaticText "Enter HTML to see a live preview" (no iframe)
 
 The accessibility tree snapshot reliably distinguishes between renderer types without needing screenshots.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/web-app-browser-automation-gotchas-agent-driven]] (ClipboardEvent paste, a11y into iframes); [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (detect on every paste path). Local content above is unchanged._

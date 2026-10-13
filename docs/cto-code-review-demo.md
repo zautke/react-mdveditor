@@ -293,3 +293,7 @@ Use this order during the presentation:
 14. `src/components/markdown/UrlPreview.tsx:192`
 15. `scripts/test-tab-skin-contract.mjs:90`
 
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/interactive-ui-library-quirks-dnd-kit-radix-tabs-react-zoom-pan-pinch]]; [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§4 ingestion). Local content above is unchanged._
