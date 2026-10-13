@@ -35,13 +35,15 @@ const server = createServer(async (req, res) => {
   if (req.method !== 'GET') return send(405, 'text/plain', 'Method not allowed')
   if (url.pathname === '/health') return send(200, 'application/json', '{"ok":true}')
 
-  const specifier = decodeURIComponent(url.pathname.slice(1))
   const external = (url.searchParams.get('external') ?? '').split(',').filter(Boolean)
   try {
+    // Inside the try: a malformed escape such as `/%` throws URIError, which
+    // would otherwise reject the async listener and take the process down.
+    const specifier = decodeURIComponent(url.pathname.slice(1))
     const code = await service.getBundle(specifier, external)
     send(200, 'text/javascript; charset=utf-8', code, { 'Cache-Control': 'public, max-age=3600' })
   } catch (err) {
-    const status = err instanceof ModuleError ? err.status : 500
+    const status = err instanceof ModuleError ? err.status : err instanceof URIError ? 400 : 500
     send(status, 'text/plain; charset=utf-8', (err as Error).message)
   }
 })

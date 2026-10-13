@@ -52,9 +52,12 @@ Confirmed differentiators versus editor previews (VS Code, Obsidian, Typora):
 ## Operating Context
 
 - Runs as a Vite/React SPA served by Nginx (prod, `MDE_APP_PORT`) or Vite dev
-  (`MDE_DEV_PORT`), with two same-origin sidecars: `/api/extract` (URL
-  extraction) and `/api/db` (SQLite persistence). Ports and origins come from
-  root `.env`.
+  (`MDE_DEV_PORT`), with three same-origin sidecars: `/api/extract` (URL
+  extraction), `/api/db` (SQLite persistence) and `/api/modules` (npm packages
+  for React previews: Node resolution, install on miss into
+  `MDE_MODULE_CACHE_DIR`, CommonJS bundles with React external). Ports and
+  origins come from root `.env`; db and module sidecars publish on
+  `MDE_SIDECAR_BIND_ADDR` (loopback) and are reached only through the proxy.
 - Deployed via Docker Compose; today's reference host is `adagio.local`.
 - Clipboard image write requires a secure context (HTTPS). Dev HTTPS uses a
   pinned private CA (`docker/dev-https/`, `public/dev-ca/`).
@@ -70,11 +73,12 @@ Confirmed capabilities: tabbed multi-document editing; content-type detection;
 split editor/preview with expand toggle; file open via button and drag-drop;
 download/export per type; URL fetch via sidecar; diagram zoom/pan modal; copy
 image/base64/source; user settings dialog; server-side persistence with
-optimistic concurrency; localStorage fallback.
+optimistic concurrency; localStorage fallback; npm imports in React previews
+via the module sidecar.
 
 Technical constraints future work must honor:
 
-- React 18, TypeScript strict, `unknown` over `any`, pnpm, zero-warning lint.
+- React 19, TypeScript strict, `unknown` over `any`, pnpm, zero-warning lint.
 - Motion (`motion`) and Radix primitives are the interaction stack. **Do not
   reintroduce GSAP or `@panzoom/panzoom`** (April 2026 rewrite destabilized the
   app and was rewound — `docs/continuity/REMEMBER.md`).
@@ -88,7 +92,7 @@ Technical constraints future work must honor:
 
 Terminology: *document* (one tab's content + detected *kind*), *plugin* /
 *document type* (registry entry), *tab system*, *media asset frame* (rendered
-diagram with action bar), *sidecar* (`url-sidecar`, `db-sidecar`).
+diagram with action bar), *sidecar* (`url-sidecar`, `db-sidecar`, `module-sidecar`).
 
 Undecided product facts: pricing, hosting model for public users, accounts or
 multi-tenancy (persistence is currently one shared database per instance),

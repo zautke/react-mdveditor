@@ -22,7 +22,7 @@ import { build } from 'esbuild'
 const execFileAsync = promisify(execFile)
 
 /** Bump when bundling logic changes, so stale cached bundles are rebuilt. */
-const BUNDLER_REVISION = '2'
+const BUNDLER_REVISION = '3'
 
 /** An error carrying the HTTP status the server should answer with. */
 export class ModuleError extends Error {
@@ -96,7 +96,10 @@ export function createModuleService({ cacheDir, install = npmInstall }: ModuleSe
    * that is absent is installed (once, even under concurrent requests); a
    * subpath that an installed package does not have is a 404.
    */
-  async function ensureResolvable({ specifier, packageName }: ParsedSpecifier): Promise<string> {
+  async function ensureResolvable({
+    specifier,
+    packageName,
+  }: ParsedSpecifier): Promise<{ version: string; importOnly: boolean }> {
     const resolve = () => createRequire(manifest).resolve(specifier)
 
     if (installedVersion(packageName) === null) {
@@ -116,28 +119,40 @@ export function createModuleService({ cacheDir, install = npmInstall }: ModuleSe
 
     try {
       resolve()
+      return { version, importOnly: false }
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
       // ESM-only exports maps have no "require" condition; the package and
-      // subpath exist, and esbuild resolves them with the "import" condition.
+      // subpath exist, and the bundle entry must import them (see bundle()).
       if (code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
         throw new ModuleError(404, `Cannot resolve '${specifier}': ${(err as Error).message}`)
       }
+      return { version, importOnly: true }
     }
-    return version
   }
 
-  async function bundle(specifier: string, external: string[]): Promise<string> {
+  async function bundle(specifier: string, external: string[], importOnly: boolean): Promise<string> {
     // Exact-match externals. esbuild's `external` option also swallows
     // subpaths ('react-dom' would externalize 'react-dom/client', leaving a
     // bundle that only requires itself), and the entry is never its own peer.
     const peers = new Set(external.filter((peer) => peer !== specifier))
     const result = await build({
-      stdin: {
-        contents: `module.exports = require(${JSON.stringify(specifier)})`,
-        resolveDir: cacheDir,
-        sourcefile: 'entry.cjs',
-      },
+      // A require() entry keeps CommonJS packages' exports exactly as they
+      // are. Import-only packages need an ESM entry so esbuild resolves them
+      // with the "import" condition; it emits __esModule interop either way.
+      stdin: importOnly
+        ? {
+            contents: `import * as ns from ${JSON.stringify(specifier)}
+export * from ${JSON.stringify(specifier)}
+export default ns.default`,
+            resolveDir: cacheDir,
+            sourcefile: 'entry.mjs',
+          }
+        : {
+            contents: `module.exports = require(${JSON.stringify(specifier)})`,
+            resolveDir: cacheDir,
+            sourcefile: 'entry.cjs',
+          },
       bundle: true,
       write: false,
       format: 'cjs',
@@ -168,14 +183,14 @@ export function createModuleService({ cacheDir, install = npmInstall }: ModuleSe
     const parsed = parseSpecifier(specifier)
     for (const peer of external) parseSpecifier(peer)
 
-    const version = await ensureResolvable(parsed)
+    const { version, importOnly } = await ensureResolvable(parsed)
     const key = createHash('sha1')
       .update(`${BUNDLER_REVISION}|${specifier}|${[...external].sort().join(',')}|${version}`)
       .digest('hex')
     const cached = join(bundleDir, `${key}.js`)
     if (existsSync(cached)) return readFileSync(cached, 'utf8')
 
-    const code = await bundle(specifier, external)
+    const code = await bundle(specifier, external, importOnly)
     writeFileSync(cached, code)
     return code
   }

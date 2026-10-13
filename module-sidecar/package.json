@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node server.ts",
     "dev": "node --watch server.ts",
-    "test": "node --test modules.test.mjs",
+    "test": "node --test modules.test.mjs server.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

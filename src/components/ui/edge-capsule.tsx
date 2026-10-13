@@ -17,7 +17,9 @@ const GRIP_TEXTURE =
 
 /**
  * Thin textured toggle pinned to the left viewport edge, vertically centred.
- * Width max(14px, 2vw); callers reserve the same inset so it never covers content.
+ * Visible width max(14px, 2vw). An invisible hit area extends it to at least
+ * 24px (WCAG 2.2 target size), 40px on phones. Callers reserve
+ * max(24px, 2vw) from `sm` up so the hit area never covers content.
  */
 const EdgeCapsule = memo(({ pressed, onClick, label, className }: EdgeCapsuleProps) => (
   <button
@@ -31,6 +33,8 @@ const EdgeCapsule = memo(({ pressed, onClick, label, className }: EdgeCapsulePro
       "fixed left-0 top-1/2 -translate-y-1/2 z-(--z-capsule)",
       "w-[max(14px,2vw)] h-[clamp(72px,14vh,140px)] rounded-r-full",
       "bg-ph-surface-3 bg-clip-padding cursor-pointer",
+      "before:absolute before:inset-y-0 before:left-0 before:content-['']",
+      "before:w-[max(24px,2vw)] max-sm:before:w-10",
       "shadow-[inset_-1px_0_0_var(--ph-border),inset_0_1px_3px_rgb(0_0_0/0.12)]",
       "transition-[width,background-color] duration-(--ph-duration) ease-(--ph-ease)",
       "hover:w-[calc(max(14px,2vw)+2px)] focus-visible:w-[calc(max(14px,2vw)+2px)]",
