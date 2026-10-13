@@ -74,6 +74,14 @@ run ledger; errors from the change under test block cleanup and send the run bac
 
 ## React doctype — full exercise (canonical, user directive 2026-10-12)
 
+> **FROZEN STANDARD (RDX v1.0.0, ratified 2026-10-13): closed for modification, open for extension.**
+> Fixtures 01–03 are the non-negotiable canonical base; `test_samples/react-doctype-exercise/canonical-fixtures.test.mjs`
+> fails on any byte change. Extend with `04+` fixtures and added stages only; never edit 01–03 or weaken a gate.
+> Full standard (fixtures verbatim, gates G0–G12, pressure matrix, coverage gaps): kb
+> `projects/mdeditor/protocols/react-doctype-exercise-canonical-standard`. Reference run and the quality bar for
+> every future agent: kb ledger entry "★ r2026-10-13-react-doctype-exercise — CANONICAL CONSOLIDATED ENTRY".
+> Restore includes the **active document** (closing tabs activates a neighbour; `activeDocId` is global).
+
 Required for any change touching the React Component doctype (`src/lib/react-preview/**`,
 `src/components/markdown/ReactPreview.tsx`, `module-sidecar/**`). Fixtures:
 [`test_samples/react-doctype-exercise/`](../../test_samples/react-doctype-exercise/):
