@@ -42,3 +42,22 @@ docker/dev-https/
 # Local development TLS material
 certs/dev/**
 *.tsbuildinfo
+
+# Generated multi-agent skill installs (identical design/ui skills copied into
+# every agent's config dir). Reproducible; not project source.
+.agents/
+.augment/
+.codebuddy/
+.codewhale/
+.continue/
+.factory/
+.gemini/
+.github/prompts/
+.kilocode/
+.kiro/
+.opencode/
+.qoder/
+.roo/
+.trae/
+.warp/
+.windsurf/
