@@ -84,14 +84,16 @@ Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-po
   |---|---|---|
   | **Every commit** | BUILD + 1 | — |
   | PR merged into `development` | PATCH + 1 (the only time PATCH moves) + a new entry in `changeset.md` + the version tagged in git and pushed | BUILD → 0 |
-  | `development` merged into `main` | MINOR + 1 | PATCH → 0, BUILD → 0 (SemVer convention; assumed) |
+  | `development` merged into `main` | MINOR + 1 + the version tagged in git and pushed | PATCH → 0, BUILD → 0 (SemVer convention; assumed) |
   | Breaking change | MAJOR — unchanged by this policy | — |
 
 - **Deterministic, non-negotiable:** `package.json` `version` is updated in the same step as every bump and
   immediately afterwards mirrors **exactly** the current deployed release version **in full**, as
   `MAJOR.MINOR.PATCH.BUILD-<branch>`; never ahead of or behind what is deployed.
 - **Patch bump ritual (non-negotiable):** every patch bump adds a new entry to `changeset.md` and the current
-  version is tagged in git (tag `v<full stamp>`, e.g. `v1.4.3.0-development` — tag name assumed) and pushed.
+  version is tagged in git and pushed. Minor bumps are tagged and pushed too.
+- **Tag format:** `v` prefix, **no branch name** — `vMAJOR.MINOR.PATCH.BUILD`, e.g. `v1.4.3.0` (patch bump, on
+  `development`) or `v1.5.0.0` (minor bump, on `main`). The bump level implies the branch.
 
 - **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
   the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before
