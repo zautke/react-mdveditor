@@ -1,9 +1,37 @@
 # PLANS
 
 _Source of truth for goals/phases. Rewritten in place; supersede stale facts._
-_Last refreshed: 2026-10-12._
+_Last refreshed: 2026-10-13._
 
-## Current checkpoint — 2026-10-12
+## Current checkpoint — 2026-10-13
+
+- **Goal:** ship the React-preview stack (module-sidecar, Tailwind in previews, pnpm batched installs) through `development` to `main` under the new org release rules.
+  - The work is stacked as PR #4, then PR #5 on top of it. PR #3 (salvage) is independent.
+  - `main` and `development` = `539e9ff`. `feat/preview-tailwind` = `8815bb5`.
+- **Release protocol** (`docs/protocols/RELEASE_PROTOCOL.md`, mandatory):
+  - containers healthy first;
+  - live click/type proof in Chrome profile 2;
+  - console gate;
+  - kb run ledger;
+  - registered metrics reported (M001, cold render time; bands 15/30/60 s; report-only);
+  - no merge before the bots post.
+- **Org version policy:**
+  - Version format is `MAJOR.MINOR.PATCH.BUILD-<branch>`.
+  - BUILD +1 on every commit.
+  - PATCH bumps only on a merge into `development`. It resets BUILD to 0, needs a `changeset.md` entry, and gets a `v` tag pushed.
+  - MINOR bumps on `development` → `main`. It resets PATCH and BUILD to 0, is tagged and pushed, and needs no changeset entry.
+  - `package.json` mirrors the deployed version in full.
+  - Planned: a 100 % E2E + cross-concern battery gates `main`.
+- **Session protocol S001:**
+  - Start each session from a clean slate.
+  - Commit uncommitted work immediately.
+  - Do feature work in a worktree off `development`, on a `<cc-type>/<slug>` branch.
+  - Open a draft PR and push every commit.
+  - kb hub: `protocols/session/session-protocols-readme-hub-index`.
+- **Ops rule:** adagio Docker must never be down. An outage is SEV-4/5; the whole engine down is SEV-5. `DockerWatchdog` is now the permanent control (INC-2026-10-001).
+- **RDX v1.1.0:** the React doctype exercise is frozen. Fixtures 01–03 are hash-tested in `test_samples/react-doctype-exercise/`. Extend with 04+, and never modify the base.
+
+## Historical checkpoint — 2026-10-12 (superseded by 2026-10-13)
 
 - The React Preview MessageBubble npm-subpath fix is committed locally as `c75146f0bdd3baa8a41315ed4cce4588774a6803` on `feat/tabs-polish`.
 - Live GETs from `https://127.0.0.1:5250` returned the transformed `import-parser.ts` and `ReactPreview.tsx`; parser preserves full package subpaths and ReactPreview resolves them through the module sidecar. The regression test is in the commit.

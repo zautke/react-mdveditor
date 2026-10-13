@@ -245,3 +245,18 @@ _Append-only reusable patterns and lessons. Dated entries._
 - Lane agents ignore mid-flight messages until their next tool call. A ban (e.g. on Playwright) must be in the spawn prompt, not sent afterwards.
 - A lead review of lane diffs found 4 real defects that the lane gates passed: phone Switcher loss, focus loss on a `disabled` button during a transition, a misaligned rail meta, and the revisionless beacon. Read the diff yourself before reporting done.
 - Before closing or hiding any app tab, check what its unload handlers write. In this app, hiding a tab writes the whole documents array.
+
+## 2026-10-13 — insights
+
+- **Outage response order:**
+  1. Triage in under a minute.
+  2. Open the incident note.
+  3. Restore on the critical path yourself.
+  4. In parallel, dispatch read-only RCA and permanent-fix agents, with "no restarts" in their briefs.
+
+  The user rated this RES-5.
+- **Never forward agent timestamps unverified.** The RCA agent caught a −1 h error in the main timeline. Check the host clock (`[DateTime]::Now` vs `UtcNow`) before writing any timeline.
+- **Container restart policies are not engine resilience.** `unless-stopped` only helps once the engine is back. Engine death needs an external watchdog.
+- **Background teammates may go idle without delivering.** Tell every agent to `SendMessage` its report to "main". Poll with bounded `sleep`, and on silence stop the agent and finish the work inline.
+- **Curation brief rule:** state "never move, copy or delete" explicitly. Name a disjoint partition, pre-place unique anchors for shared tables (ledger and hub), and require idempotence so a re-run after a cancel is safe.
+- **Revert before re-run:** after cancelling a fan-out, audit what it did (`list_directory` plus `recent_activity`) before relaunching. Moved notes kept their permalinks, so they could be moved back cleanly.

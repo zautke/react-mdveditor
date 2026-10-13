@@ -1,9 +1,39 @@
 # TASKS
 
 _Current checkbox status is in newest dated section. Older sections remain as dated history; do not treat their statuses as current without rechecking._
-_Last refreshed: 2026-10-12._
+_Last refreshed: 2026-10-13._
 
-## Current checkpoint — React Preview and branch audit (2026-10-12)
+## Current checkpoint — protocols, incidents, watchdog (2026-10-13)
+
+- [x] Release protocol, org version policy and metrics registry are in the repo (`c7006fd`, `b4c0884`, `006b842`, `93018be`, `1ab1157`, `8815bb5`). They are mirrored in kb and in global and project memory. The assumption qualifiers are removed.
+- [x] Session protocol hub in kb, S001–S005:
+  - S001: worktree / clean slate / draft PR / auto-push.
+  - S002: per-host shell (moved by agent).
+  - S003: adagio right-half windows (registered in place).
+  - S004: clean up verification artifacts (registered in place).
+  - S005: monitor every subagent (registered in place).
+- [x] INC-2026-10-001 (SEV-5 catastrophic, RES-5): WSL auto-update killed the Docker engine.
+  - Restored 12:21Z.
+  - RCA verified.
+  - `DockerWatchdog` task live.
+  - Catalog entry #21 written.
+  - STAR runbook written.
+- [x] Incident parent hub plus run ledger in kb. 32 incidents and 3 ledgers are registered in place. Batch C's moves and copy were reverted on user direction.
+- [ ] Triage the bot reviews on PRs #3, #4 and #5, then merge in order. Each merge into `development` bumps PATCH and needs `changeset.md`, a `v` tag and `package.json` set to the same version.
+- [ ] Live-test the `DockerWatchdog` real recovery path in a planned window. Not tested yet: the WSL-not-ready branch.
+- [ ] Register the other adagio stacks (tracedeck, merlyn-sync, ollama-stack) in `~/.agents/local/docker-watchdog.json`.
+- [ ] Merge draft PR zautke/dot-agents#18 (watchdog script plus global-memory edits).
+- [ ] User decision: S001 says commit uncommitted work, but the `D .claude` symlink deletion must never be committed.
+- [ ] Follow-ups from INC-2026-10-001:
+  - file the upstream Docker Desktop issue (recovery `Continue` should retry);
+  - open a Disk 2 hardware-error ticket (System event 154);
+  - add an uptime alert on 5250 and `docker info`.
+- [ ] kb incident leftovers:
+  - redundant `incident_status` keys on 5 batch-D notes;
+  - dangling `project/docker-deployment` relation;
+  - title-form links in INC-2026-09-0xx.
+
+## Historical checkpoint — React Preview and branch audit (2026-10-12)
 
 - [x] Commit React Preview npm subpath resolver and MessageBubble regression test: `c75146f0bdd3baa8a41315ed4cce4588774a6803`.
 - [x] Verify live `:5250` source endpoints serve parser preserving full npm subpaths and ReactPreview using the module sidecar. Exact image revision and browser render are not proven.

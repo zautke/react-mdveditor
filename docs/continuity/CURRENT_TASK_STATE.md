@@ -1,14 +1,24 @@
 # CURRENT TASK STATE
 
-## RESUME HERE — 2026-10-12: React Preview fix and branch audit
+## RESUME HERE — 2026-10-13: protocols, incident parent, Docker watchdog
 
-- Repo: `C:\Users\me\dev\mdeditor`; branch `feat/tabs-polish`. React Preview npm-subpath fix and regression test are in `c75146f0bdd3baa8a41315ed4cce4588774a6803`; audit report and six continuity updates are committed on top. Branch is two commits ahead of origin; both remain unpushed.
-- Live `:5250` source endpoints returned HTTP 200 and show full bare specifiers plus module-sidecar resolution. This verifies served source behavior; exact running image SHA and browser-render behavior remain unproved.
-- `main` and `development` point to `f435cbdf`; PR #1 is open against `main` at remote head `9a2ffbc`. Local `c75146f` remains unpushed. No push, merge, or cleanup ran.
-- Full all-branch/worktree report and descending 20-commit inventory: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md). Two independent read-only reviews completed; corrections incorporated; final review found no further inconsistencies.
-- Preserve `.claude` tracked symlink deletion, 17 untracked agent/config dirs, report, `fix/react-doc-imports-adagio` unique commits, and orphan `f847536a` continuity work. Six stale refs were classified reachable elsewhere; no deletion ran.
-- Canonical KB record: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]] (status tentative). Live schema validation has no registered `entity` schema. Neo4j smoke query passed, but G-7 projection did not run: legacy date-only project timestamp and missing session timestamp block typed-node mapping. DocMunch connector unavailable; continuity docs were read directly after path verification. KB-prime path corrections and stale migration-audit conflict are in `SESSION_LOG.md`.
-- No legacy/root continuity copies found; canonical files live in `docs/continuity/`.
+- Repo `C:\Users\me\dev\mdeditor`, branch `feat/preview-tailwind` at `8815bb5`, pushed. It is 17 commits ahead of `origin/development`. `main` and `development` are both `539e9ff`, the merge of PR #2.
+- Open PRs, none of them draft. Do not merge any before the review bots have posted and been triaged:
+  - #3 `chore/consolidate-salvage-2026-10-12` into `development`.
+  - #4 `fix/pr2-review-findings` into `development`.
+  - #5 `feat/preview-tailwind` into `fix/pr2-review-findings` (stacked on #4).
+- Working tree: `D .claude` is the tracked symlink deletion. Never commit it, even under session rule S001; this is an open conflict for the user to decide. The untracked agent dirs stay untracked.
+- `package.json` still reads `1.0.0`. No bump has run under the new version policy, so the first merge into `development` must bump PATCH, add a `changeset.md` entry, and tag `v`-prefixed.
+- 2026-10-13 incident INC-2026-10-001 (SEV-5, RES-5) is closed. kb: `incident/inc-2026-10-13-adagio-docker-desktop-down-mdeditor-5250-down-sev-5-critical`.
+- Watchdog: the `DockerWatchdog` Scheduled Task runs `~/.agents/scripts/docker-watchdog.ps1` with config `~/.agents/local/docker-watchdog.json`. Only the mdeditor stack is registered.
+- Draft PR zautke/dot-agents#18 holds the watchdog script and the global-memory edits. The live `~/.agents` checkout is on local `main` with someone else's unpushed `(interim)` commit, so it is not pushed from there.
+- kb hubs created today:
+  - Session protocols, S001–S005: `protocols/session/session-protocols-readme-hub-index`.
+  - Incidents: `incident/incidents-readme-hub-index` plus `incident/incident-run-ledger-append-only`. It holds 32 incidents and 3 ledgers, all registered in place, with no moves.
+- Next:
+  - triage the bot reviews on #3, #4 and #5 and merge in order, applying the version policy;
+  - live-test the watchdog's recovery path in a planned window;
+  - open a separate ticket for the Disk 2 hardware errors (System event 154).
 
 _Compact resume point. Rewrite at each refresh._
-_Updated: 2026-10-12._
+_Updated: 2026-10-13._

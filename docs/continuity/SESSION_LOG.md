@@ -2,6 +2,26 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-13 — Version policy, session protocol, INC-2026-10-001, incident parent
+
+- **Version policy:** the user confirmed that a minor bump resets PATCH and BUILD, and that minor bumps get no changeset entry. Qualifiers were removed from the repo protocol (`8815bb5`), the kb org policy and mirror, global memory, and project memory.
+- **Session protocol S001:** new kb hub `protocols/session/session-protocols-readme-hub-index`, with S001 = clean slate, commit pending work, worktree off `development`, `<cc-type>/<slug>` branch, draft PR, auto-push.
+  - Two mover agents went idle and their reports arrived late. Agent A moved the per-host shell protocol in as S002.
+  - The user later confirmed S003 (adagio right-half windows), S004 (verification-artifact cleanup) and S005 (monitor every subagent). All three were registered in place with two-way links.
+  - The root-index append first created a stub at the wrong path; it was deleted, and the real index is `indices/index-agent-kb`.
+- **INC-2026-10-001:**
+  - 12:19Z: the user reported 5250 down, with the error `Docker Desktop is unable to start` and the `docker-desktop` WSL distro stopped.
+  - 12:20Z: Docker Desktop was force-restarted, and the engine (29.5.3) came up in 23 s.
+  - All 21 containers returned via `restart: unless-stopped`. 5250 answered 200, and Chrome loaded the app with zero console errors.
+  - RCA agent: Windows Update installed WSL 3.0.3.0 at 11:05–11:12Z. Docker recovery hit `WSL update required`, chose `Continue` and never retried. The log-measured engine-down time was about 69 minutes before detection.
+  - Correction: adagio runs on MDT, UTC−6. The timeline first used UTC−7.
+  - Permafix agent: the `DockerWatchdog` Scheduled Task, with a 1-min repeat, a logon trigger, and SCM 7045 and WU 19 event triggers. It has a WSL-ready gate and backoff. It is committed via zautke/dot-agents#18 (draft).
+- **User scales:** severity 1 low, 2 medium, 3 high, 4 severe, 5 catastrophic. Resolution 1 means not resolved, 5 means closed completely. The user rated this incident SEV-5 / RES-5 ("textbook perfect 5").
+- **Incident parent:**
+  - The README hub and the run ledger were created in `incident/`, together with the STAR runbook format and the metadata schema.
+  - The first curation fan-out was cancelled on user direction ("do NOT move"). Batch C's 3 moves and 1 copy were reverted, and no permalinks changed.
+  - The re-run used 3 curators plus a follow-up. 32 incidents and 3 ledgers are registered in place, with bidirectional relations and `incident` / `sev-N` / `res-N` tags. A broken ollama link was fixed in 4 notes.
+
 ## 2026-10-12 — React Preview MessageBubble fix and branch/worktree audit
 
 - User corrected an earlier false claim: local dev on `:5250` contains the latest React Preview MessageBubble subpath fix. Verified live GETs at `https://127.0.0.1:5250/src/lib/react-preview/import-parser.ts` (HTTP 200, 6,290 bytes) and `/src/components/markdown/ReactPreview.tsx` (HTTP 200, 73,328 bytes). Parser preserves full bare specifiers; ReactPreview resolves via the module sidecar. Commit `c75146f0bdd3baa8a41315ed4cce4588774a6803` includes a regression test. This proves served source behavior, not exact image SHA or rendered-browser behavior.

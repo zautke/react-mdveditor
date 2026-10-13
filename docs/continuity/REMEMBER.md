@@ -214,3 +214,18 @@ The generic parts of these entries now live in master-kb. The local entries stay
 - Kit consumers that do not import `styles.css` must import `@abmex/ui/phosphor/mask.css` and `theme-transition.css` (0.6.2+), or `mask-fade` is silently absent.
 - Dev container picks up a re-vendored kit about 80s after `pnpm install` (compose watch rebuild). Check with `docker exec mdeditor-frontend-dev-1 grep version node_modules/@abmex/ui/package.json`.
 - NO Playwright, no headless browsers, no iframe viewport emulation (user, 2026-10-05).
+
+## 2026-10-13 — durable facts
+
+- adagio's local time is MDT, **UTC−6** (`Get-TimeZone` reports a base offset of −7, but DST applies). Convert Windows event times with the current offset, never the base offset.
+- Windows Update can install WSL packages unattended, for example WSL 3.0.3.0 on 2026-10-13. The installer stops `wslservice`, which kills every WSL VM, including `docker-desktop`. Docker Desktop 4.79.0 recovery then logs `WSL update required` → `selected recovery action: Continue` and never retries.
+- Fix for INC-2026-10-001: force-stop the `Docker Desktop` and `com.docker.*` processes (not `com.docker.service`), then start `Docker Desktop.exe`. The engine is up in about 23 s, and the containers return through `restart: unless-stopped`.
+- Watchdog: the `DockerWatchdog` Scheduled Task runs `~/.agents/scripts/docker-watchdog.ps1`. Its config is `~/.agents/local/docker-watchdog.json`, gitignored. Its log is `~/.agents/local/docker-watchdog/watchdog.log`. Pause it with `Disable-ScheduledTask DockerWatchdog`, or it restarts a Docker Desktop you deliberately quit.
+- Severity scale: 1 low, 2 medium, 3 high, 4 severe, 5 catastrophic. The whole adagio Docker engine down is always SEV-5. Resolution rating: 1 means not resolved, 5 means closed completely.
+- kb incident rules:
+  - Incident notes elsewhere in kb are registered in place, never moved or copied.
+  - Every incident note needs the metadata frontmatter, a STAR runbook and a row in the run ledger.
+  - Hub: `incident/incidents-readme-hub-index`.
+- kb `edit_note` append on a non-existent permalink creates a new stub note; it does not fail. Resolve the real permalink first. The root index is `indices/index-agent-kb`, not `agent-kb/indices/...`.
+- Notes with CRLF line endings fail `find_replace` when the search text spans a line break. Anchor on a single line.
+- In the `~/.agents` repo, the live checkout is on local `main` with an unpushed `(interim)` commit by someone else. Use a worktree off `origin/development` for agent changes, as in PR #18.
