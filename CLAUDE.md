@@ -12,6 +12,10 @@ Before saying a change is done, working or verified, follow
 4. Every live run is chronicled in the kb run ledger `projects/mdeditor/mdeditor-automation-run-ledger-append-only`
    and in `docs/browser-runs/<run>/run.md`.
 5. Never merge a PR before the Copilot/Codex reviews have posted and been addressed.
+6. Every run reports all registered metrics (kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry`;
+   M001 cold render time, bands 15/30/60 s, report-only) and appends them to each metric's ledger.
+7. Versions (org-wide): PATCH only on merge into `development` (BUILD → 0); MINOR when `development` merges into
+   `main`. A 100 % pass of the planned end-to-end + cross-concern battery will gate every merge into `main`.
 
 Unit tests, typecheck, curl and DOM/JS queries are preconditions, never proof. No Playwright.
 

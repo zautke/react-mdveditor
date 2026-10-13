@@ -30,6 +30,9 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    hardcoded duplicates, unique ports, …), is declined with a PR reply naming the rule. (2026-10-12:
    an in-file `${MDE_SIDECAR_BIND_ADDR:-127.0.0.1}` default suggested by Codex was applied, then
    reverted in `50b0df3` by user directive.)
+   **Versions (org-wide policy, 2026-10-13):** PATCH bumps only when a PR is merged into `development`
+   (BUILD resets to 0); MINOR bumps when `development` is merged into `main` (PATCH and BUILD reset to 0).
+   See § "Org-wide branch and version policy".
 2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
@@ -63,7 +66,43 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    (`projects/mdeditor/mdeditor-automation-run-ledger-append-only`) and write
    `docs/browser-runs/<run>/run.md`: build/commit identity, profile, every step, a gate table
    (PASS / FAIL / NOT TESTED with artifact path), defects found. Only then commit.
+   The entry includes a **Metrics** block reporting every registered metric for the subsystems the run
+   exercised (kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry`), and each value is
+   appended to that metric's own append-only ledger citing the run id.
 8. **Leave the app as found:** restore orientation, theme, editor state and preview mode.
+
+## Org-wide branch and version policy (user directive 2026-10-13)
+
+Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-policy-development-and-main`):
+
+- `development` is the working branch; every feature/fix branch is cut from it and returns by PR.
+- `main` is the progression of thoroughly tested and verified, across-the-board working versions; it only
+  receives `development` by PR.
+- Version `MAJOR.MINOR.PATCH[.BUILD]`:
+
+  | Event | Bump | Resets |
+  |---|---|---|
+  | PR merged into `development` | PATCH + 1 (the only time PATCH moves) | BUILD → 0 |
+  | `development` merged into `main` | MINOR + 1 | PATCH → 0, BUILD → 0 (SemVer convention; assumed) |
+  | Breaking change | MAJOR — unchanged by this policy | — |
+
+- **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
+  the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before
+  any merge into `main` is allowed. Noted here only; design deferred.
+
+## Hard metrics, deliberate negatives, deviating environments (user directive 2026-10-13)
+
+- **Metrics registry:** kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry` (under the
+  testing hub `projects/mdeditor/testing/mdeditor-testing-hub`). Each registered metric has its own
+  append-only ledger; once registered, it is recorded on every later run of its subsystem for the rest of the
+  project. First metric: **M001 React doctype cold render time** — bands moderate 15 s / high 30 s / critical
+  60 s, **record and report only** (no limit) until a major degradation trend appears.
+- **Deliberate-error tests are first-class** and reported positively: a negative test PASSES when exactly its
+  declared failure appears (error text, console entries, status) and nothing else; its console is compared
+  with the declared set, then cleared before the next test.
+- **Environment-deviating runs** (e.g. blocking the package registry) are avoided in almost all cases. A
+  small case with significant, considered value may run only if **two independent reviews agree**; its
+  results are labelled and never count toward field-condition metrics.
 
 ## Console must be empty before cleanup (user directive 2026-10-12)
 
