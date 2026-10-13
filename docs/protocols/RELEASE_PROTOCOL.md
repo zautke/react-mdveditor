@@ -25,6 +25,11 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    `development`, and `development` is promoted to `main` by PR. **Never merge a PR before the
    review bots (Copilot, Codex) have posted and every finding is fixed or answered.** (2026-10-12:
    PR #2 was merged 3 minutes before two bot reviews landed with 7 findings.)
+   **Triage bot findings; do not obey them.** The bots lack this org's and project's context. A finding
+   whose premise does not hold here, or whose fix breaks a project rule (config SSoT in `.env`, no
+   hardcoded duplicates, unique ports, …), is declined with a PR reply naming the rule. (2026-10-12:
+   an in-file `${MDE_SIDECAR_BIND_ADDR:-127.0.0.1}` default suggested by Codex was applied, then
+   reverted in `50b0df3` by user directive.)
 2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
