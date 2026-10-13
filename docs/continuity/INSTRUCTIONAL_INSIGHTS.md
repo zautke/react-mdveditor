@@ -2,6 +2,15 @@
 
 _Append-only reusable patterns and lessons. Dated entries._
 
+## 2026-10-12 — Dispute a runtime claim with endpoint, test, and ref evidence
+
+- When a user disputes whether a live dev instance contains a fix, verify all three independently: request the exact source module from the running endpoint, inspect the targeted regression test/commit, and compare local/remote branch refs. For this React Preview issue, `:5250` served both `import-parser.ts` and `ReactPreview.tsx`; the parser preserved the full package subpath, and `c75146f` carried the regression test.
+- Keep evidence boundaries explicit: served source proves what the dev server returns; it does not establish the image SHA or prove the browser rendered successfully. Branch heads also do not automatically describe a running dev container.
+- For branch archaeology, compare the documented top 20 against `git log --all --date-order -n 20`; separately classify reachable branch tips and unreferenced objects. A stale branch ref can be safe to delete because active refs already contain its tip while a distinct dangling snapshot still merits preservation.
+- Two independent read-only review passes caught report errors in change stats, a merge's first-parent diff, deletion safety, and dirty-worktree wording. After correcting them, validate report rows against Git again and ask reviewers to check the corrected text.
+- Full mdeditor branch/worktree evidence, top-20 commit table, reviewer addendum, and KB bootstrap/schema limits are recorded at [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]].
+- For typed KB mirror gates, a successful database smoke query is not projection evidence. Validate the exact node mapping; existing date-only or missing timestamp properties can block the projector even when the Neo4j transaction endpoint is reachable.
+
 ## 2026-10-05 — "Module not found" in a container: check which container first
 
 - The image was correct; the failing server was a stale container. Order that settled it in minutes: (1) is the dep declared + in the lockfile importer, (2) is it installed in the current image (`docker run --rm --entrypoint sh <image> -c 'ls node_modules/<pkg>'`), (3) does a fresh container on a spare port resolve it (`compose run -p <spare>:5250`), (4) who owns the port (`Get-NetTCPConnection` → process command lines, plus `ss -ltnp` as root inside the default WSL distro). Only then recreate.

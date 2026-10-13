@@ -2,6 +2,16 @@
 
 _Append-only durable facts, invariants, pitfalls. Dated entries._
 
+## 2026-10-12 — React Preview source proof and branch refs
+
+- For the MessageBubble React Preview failure, the live dev source at `https://127.0.0.1:5250/src/lib/react-preview/import-parser.ts` must retain the full npm package subpath (for example `react-syntax-highlighter/dist/esm/styles/prism`). `ReactPreview.tsx` must pass that specifier through the module sidecar resolver. `c75146f0bdd3baa8a41315ed4cce4588774a6803` adds this behavior and its regression test.
+- HTTP 200 source from `:5250` proves the dev server serves the fix's source behavior. It does **not** prove the container image's exact source SHA or a successful browser render; state those limits explicitly.
+- As of this audit, `main` and `development` both point at `f435cbdf229180ffb09d47f0ccbebafe8d1477f9`; PR #1's remote feature head is `9a2ffbc737639802768235577c1afae70fc82562`; local fix commit `c75146f` is not pushed. Do not conflate a running dev source with either branch head.
+- `feat/media-copy-snapshot` tip is already reachable from current and origin `feat/tabs-polish`, so its local branch ref is deletion-safe by reachability. Its separate unreachable probe snapshot contains a six-line Dockerfile-comment difference; branch-ref safety and probe-object preservation are distinct decisions. Keep `fix/react-doc-imports-adagio` (two unique commits) and orphan `f847536a` (continuity changes) pending review.
+- KB paths after agent-kb dissolution: root index permalink is `indices/index-agent-kb` (not `agent-kb/indices/index-agent-kb`); living-document playbook is `concept/agentic-living-document-playbook` (not `agent-kb/instructions/...`). May 27's migration audit lists that playbook as missing, but current `read_note` resolves it; treat that old finding as stale/conflicting until reconciled.
+- Full branch/worktree evidence and reviewer corrections are retained at [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]]; read it before any branch cleanup or PR integration.
+- KB audit note remains tentative until mirror projection can map required typed timestamps. The HTTP smoke query alone did not prove projection; project hub stores date-only `created_at`, linked session note lacks it, and live `entity` schema validation has no schema.
+
 ## 2026-10-05 — Dev container after merges
 
 - **Rebuild `frontend-dev` after any merge that adds dependencies.** compose watch syncs `./src` into a running container but its node_modules stay as built; new imports then fail with Vite `Failed to resolve import`. `pnpm docker:dev` uses `--build --force-recreate`.

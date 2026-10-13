@@ -1,9 +1,22 @@
 # PLANS
 
 _Source of truth for goals/phases. Rewritten in place; supersede stale facts._
-_Last refreshed: 2026-10-05._
+_Last refreshed: 2026-10-12._
 
-## Current goal
+## Current checkpoint — 2026-10-12
+
+- The React Preview MessageBubble npm-subpath fix is committed locally as `c75146f0bdd3baa8a41315ed4cce4588774a6803` on `feat/tabs-polish`.
+- Live GETs from `https://127.0.0.1:5250` returned the transformed `import-parser.ts` and `ReactPreview.tsx`; parser preserves full package subpaths and ReactPreview resolves them through the module sidecar. The regression test is in the commit.
+- This proves the dev server serves the fix's source behavior. No app render/test ran in this audit; image revision remains unproved because no app-source SHA is exposed.
+- `main` and `development` both remain at `f435cbdf229180ffb09d47f0ccbebafe8d1477f9`. PR #1 remains open against `main`, remote head `9a2ffbc737639802768235577c1afae70fc82562`; local `c75146f` is unpushed. Shipping this fix to those branches needs PR integration, which this audit did not perform.
+- Complete inventory and evidence: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md). One registered worktree; preserve current branch/worktree. Six stale local refs are reachable elsewhere; `fix/react-doc-imports-adagio` has unique commits and orphan `f847536a` has significant continuity changes, so retain both for review.
+- Canonical KB audit note: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]]. It includes the complete commit inventory, reviewer corrections, KB bootstrap discrepancies, and unresolved schema/mirror limits.
+- KB mirror check remains unresolved: Neo4j HTTP smoke query passed, but no note projection ran. The live entity schema has no registered validator, and existing project/session timestamp fields do not meet typed-node requirements. Audit note stays tentative.
+- Audit made no ref/worktree/remote changes. Preserve the tracked `.claude` symlink deletion and 17 untracked agent/config directories; never sweep them into cleanup.
+
+## Historical plan snapshot — 2026-10-05 (superseded by checkpoint above)
+
+## Current goal at 2026-10-05
 
 - 2026-10-05: UI pass 2. The plan is `~/.claude/plans/resilient-skipping-snail.md`. The kit is at 0.6.4 with masks, folder tabs, theme toggle family and button group. The app has the toolbar regroup, phone drawer, capsule and viewport fill. Everything is uncommitted.
 
@@ -26,7 +39,7 @@ Previous goal (complete 2026-07-26): **stop losing documents** — optimistic
 concurrency + both stacks on one shared db-sidecar. See `_archive` and prior
 phase notes below.
 
-## Phases
+## Historical phases (status snapshot 2026-10-05)
 
 1. **Persistence: stand stacks, find loss mechanism, fix, safety net, tests** —
    ALL DONE (2026-07-26). Optimistic concurrency (`meta.revision` →
@@ -50,7 +63,7 @@ phase notes below.
 5. **CI** — deferred by decision ("tag for downstream"); all 49 tests are
    hermetic and CI-ready.
 
-## Current facts
+## Current facts at 2026-10-05 (superseded)
 
 - HEAD `134d6ec` on `feat/tabs-polish` (2026-10-05); working tree carries uncommitted
   typeset + docker-dev-watch + Phosphor-port changes (28 files). `main`/`development`

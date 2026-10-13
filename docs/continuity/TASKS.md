@@ -1,9 +1,20 @@
 # TASKS
 
-_Checkbox state + follow-ups. Supersede stale items in place._
-_Last refreshed: 2026-10-04._
+_Current checkbox status is in newest dated section. Older sections remain as dated history; do not treat their statuses as current without rechecking._
+_Last refreshed: 2026-10-12._
 
-## Done — React preview CDN imports (2026-08-16)
+## Current checkpoint — React Preview and branch audit (2026-10-12)
+
+- [x] Commit React Preview npm subpath resolver and MessageBubble regression test: `c75146f0bdd3baa8a41315ed4cce4588774a6803`.
+- [x] Verify live `:5250` source endpoints serve parser preserving full npm subpaths and ReactPreview using the module sidecar. Exact image revision and browser render are not proven.
+- [x] Audit all 10 local branches, remote heads, sole registered worktree, top 20 commits, open PR #1, stash/reflog/unreachable objects; two independent read-only reviews completed and report corrections applied. Full evidence: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md).
+- [x] Preserve current worktree state: tracked `.claude` symlink deletion, 17 untracked agent/config directories, and audit report remain untouched by cleanup.
+- [ ] PR integration remains pending: `main` and `development` are `f435cbdf`; PR #1 targets `main` at remote `9a2ffbc`; local `c75146f` is unpushed. No push or merge ran.
+- [ ] Review/delete six reachable stale local refs only when cleanup is authorized; keep `fix/react-doc-imports-adagio` and orphan `f847536a` until unique work is reviewed. No ref deletion ran.
+
+KB entry read-back verified, including all 20 commits and reviewer addendum: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]] (tentative). Live `entity` schema validation has no registered schema. Neo4j smoke query passed, but typed mirror projection did not run because the project hub has date-only `created_at` and linked session has no `created_at`.
+
+## Historical — React preview CDN imports (2026-08-16; sidecar approach added 2026-10-12)
 
 Salvaged `on-deck/fix-react-doc-imports-adagio`, the top follow-up from the
 consolidation. React preview documents can now import published npm packages.
