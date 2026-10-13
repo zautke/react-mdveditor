@@ -78,7 +78,7 @@ Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-po
 - `development` is the working branch; every feature/fix branch is cut from it and returns by PR.
 - `main` is the progression of thoroughly tested and verified, across-the-board working versions; it only
   receives `development` by PR.
-- Version `MAJOR.MINOR.PATCH[.BUILD]`:
+- Version stamp `MAJOR.MINOR.PATCH.BUILD-<branch>` (e.g. `1.4.2.0-development`; `<branch>` = the branch the build came from):
 
   | Event | Bump | Resets |
   |---|---|---|
@@ -87,9 +87,8 @@ Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-po
   | Breaking change | MAJOR — unchanged by this policy | — |
 
 - **Deterministic, non-negotiable:** `package.json` `version` is updated in the same step as every bump and
-  immediately afterwards mirrors **exactly** the current deployed release version **in full** (every component,
-  BUILD included); never ahead of or behind what is deployed. Where a toolchain demands strict SemVer, BUILD is
-  written as `MAJOR.MINOR.PATCH+BUILD`.
+  immediately afterwards mirrors **exactly** the current deployed release version **in full**, as
+  `MAJOR.MINOR.PATCH.BUILD-<branch>`; never ahead of or behind what is deployed.
 
 - **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
   the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before
