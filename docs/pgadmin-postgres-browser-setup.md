@@ -126,3 +126,7 @@ Current reference docs checked on 2026-07-05:
   https://github.com/pgadmin-org/pgadmin4/blob/master/docs/en_US/container_deployment.rst
 - Docker Postgres official image:
   https://hub.docker.com/_/postgres
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/docker-desktop-dev-stack-gotchas-build-context-bind-mounts-proxies]] (pgAdmin addendum). Local content above is unchanged._

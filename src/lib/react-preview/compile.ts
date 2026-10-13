@@ -1,5 +1,4 @@
-import { REACT_PREVIEW_ALLOWED_IMPORTS } from './scope'
-import { isBareSpecifier } from './import-parser'
+import { RUNTIME_PROVIDED_IMPORTS, isBareSpecifier } from './import-parser'
 
 export type PreviewDiagnosticCode =
   | 'UNSUPPORTED_IMPORT'
@@ -20,7 +19,7 @@ export interface CompileAnalysis {
   diagnostics: PreviewDiagnostic[]
 }
 
-const ALLOWED_IMPORT_SET = new Set<string>(REACT_PREVIEW_ALLOWED_IMPORTS)
+const ALLOWED_IMPORT_SET = new Set<string>(RUNTIME_PROVIDED_IMPORTS)
 
 const IMPORT_SPECIFIER_PATTERN =
   /(?:^|\n)\s*import(?:[\s\S]*?\sfrom\s+)?["']([^"']+)["']/g
@@ -73,7 +72,7 @@ function collectNamedComponentExports(code: string): string[] {
 export function analyzeAndNormalizeReactSource(code: string): CompileAnalysis {
   const diagnostics: PreviewDiagnostic[] = []
   const importSpecifiers = collectModuleSpecifiers(code)
-  // Bare npm specifiers (e.g. 'lucide-react') are resolved from the CDN at
+  // Bare npm specifiers (e.g. 'lucide-react') are resolved by the module service at
   // render time, so they are supported. What remains unsupported is anything
   // that would need a module graph this single-file preview does not have:
   // relative and absolute paths.

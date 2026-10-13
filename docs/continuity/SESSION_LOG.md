@@ -2,6 +2,140 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-12 — React Preview MessageBubble fix and branch/worktree audit
+
+- User corrected an earlier false claim: local dev on `:5250` contains the latest React Preview MessageBubble subpath fix. Verified live GETs at `https://127.0.0.1:5250/src/lib/react-preview/import-parser.ts` (HTTP 200, 6,290 bytes) and `/src/components/markdown/ReactPreview.tsx` (HTTP 200, 73,328 bytes). Parser preserves full bare specifiers; ReactPreview resolves via the module sidecar. Commit `c75146f0bdd3baa8a41315ed4cce4588774a6803` includes a regression test. This proves served source behavior, not exact image SHA or rendered-browser behavior.
+- Audited all local refs/remotes and the registered worktree; exact descending top-20 commit list and contents are in [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md). `main` and `development` both remain at `f435cbdf`; PR #1 is open against main at remote head `9a2ffbc`; code commit `c75146f` plus audit documentation commit remain unpushed (branch two commits ahead of origin).
+- Two read-only review agents checked the submitted report. History review caught and corrected commit #13/#17 stats, merge #15 first-parent delta, `feat/media-copy-snapshot` deletion-safety classification, and dirty `.claude` wording. Runtime review independently confirmed source/test evidence and the unproved image-SHA limit. Final review found no further inconsistency.
+- Six stale local refs are reachable elsewhere; `fix/react-doc-imports-adagio` has two unique commits; orphan `f847536a` has significant continuity differences and must be retained for review. No branch/ref/worktree/remote mutation ran. Preserved `.claude` deletion and 17 untracked agent/config directories.
+- KB prime path check: `agent-kb/indices/index-agent-kb` did not resolve; canonical root hub is `indices/index-agent-kb`. `agent-kb/instructions/agentic-living-document-playbook` did not resolve; migrated concept is `concept/agentic-living-document-playbook`. The May 27 coverage audit still lists that playbook as missing, conflicting with the current direct read. DocMunch connector was unavailable; continuity/report Markdown was read directly after canonical-path check.
+- Canonical KB note [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]]: full read-back verified with all 20 commit rows, audit findings, reviewer corrections, project/session links, and R-07 dedup outcome. Status is tentative. `schema_validate` returned “No schema found for type entity.” Neo4j SSoT ports 5604/5605 reachable; HTTP transaction smoke query `RETURN 1 AS ok` returned ok=1. No projection/rebuild ran: no local cypher-shell or mirror script; existing project hub has date-only `created_at`, linked session has no `created_at`, so projector refused typed-node mapping. Separate reflection note was withheld after G-4 found high-similarity candidates; per user instruction, its gate outcome was appended to audit note.
+
+## 2026-10-05 (~13:00-14:30) — UI pass 2: nine directives
+
+- kb-primed. Three explorers ran, then the plan. The Fable reviewer returned NEEDS CHANGES; all fixes were folded in.
+- Lanes:
+  - K (kit 0.6.0→0.6.2): lane-k1, lane-k2.
+  - A (app): lane-a.
+  - D (docs/kb): lane-d. 13 kb notes created, 12 updated, pointers on 28 docs.
+- Lead fixes:
+  - ThemeToggle focus loss (0.6.3);
+  - rail meta indent (0.6.4);
+  - phone drawer dropping the Switcher (lane-a fixed);
+  - unload beacon without revision, a latent stale-tab overwrite (`storage.ts` plus test).
+- User: "STOP USING PLAYWRIGHT". The headless chrome-devtools Chrome was killed, then:
+  - the docs and kb protocol got a dated correction;
+  - memory `no-playwright.md` was added;
+  - lanes were told to stop iframe emulation.
+- Incidents:
+  - lane-a resized the user's main Chrome window (the claude-in-chrome group lives in it);
+  - lead Ctrl+9 switched the user's tab;
+  - both restored.
+  - A dedicated window was then used for all sizing.
+
+## 2026-10-05 (~11:30-12:00) — Excalidraw overlay on :5250; dev stack rebuilt
+
+- User screenshot: Vite `Failed to resolve import "@excalidraw/excalidraw" from src/lib/excalidraw-file.ts` at `/app/...` (container).
+- Dependency is declared (`package.json:29`), in the lockfile importer and installed in the new image; a spare-port run (15253) resolved it. Most likely cause (unverified — container gone): the old `mdeditor-frontend-dev-1`, built 9 days earlier without Excalidraw, kept receiving merged `src` via compose watch.
+- Per user: cleared :5250 (stopped compose watch, removed container → 0 listeners; `wslrelay`/WSL proxy entries were Docker Desktop forwarders for the same container), fresh `pnpm docker:dev`. All four loopback origins + adagio.local serve the module; new Chrome tab clean. Old tab frozen.
+
+## 2026-10-05 (late morning) — open items closed; .claude incident
+
+- Kit `af16094` (consumer-owned Switcher shortcut, `./tabs` export), `b448e26` (aria-keyshortcuts regex had 0x08 bytes). App `0f425e3`, `a59ab5a`.
+- docker:dev: fixed `**/node_modules`; image builds; :5250 held by another session's host dev server, so verified via `compose run -p 15253:5250`.
+- Accidental `git stash --keep-index` wiped `.claude` (HEAD symlink); restored from shadow copy 03:03. kb incident updated.
+
+## 2026-10-05 — Regression audit, incident, fix, merge, push
+
+- 3 Opus reviewers (enforced gate) found 41 regressions + 1 governance defect in the uncommitted Phosphor port; kb incident note + 5 entries in the root unattested-claims report.
+- Committed in 4 groups, pushed, updated PR #1. User: keep the new, fix it; kit on new branch off PR #15; light default + switch; merge main.
+- 2 Opus kit agents fixed Tabs.tsx (15 items) and Sortable.tsx (7 items) in 14 and 4 measured minutes. Inline: merge of main (tab-system extraction dropped, Excalidraw/onContentChange kept), theme infra, preview tokens, React CDN parity, reduced motion, deps cleanup, vendor scripts, NewTabDropdown → `@braisenly/ui/new-tab-dropdown`, harness retarget.
+- Real-browser runs found 4 bugs static review missed (SSR dnd id, rename-Enter drag, ghost duplicate id, arrows never shown) — all fixed.
+
+## 2026-10-04 (night) — Phosphor: tab system in the org kit, docdex ported
+
+- User picked B + D with a toggle, C as a toolbar caret; then redirected: build it in the
+  org design system and import. Found Phosphor (not in mdeditor; wxt-prompt phosphor
+  worktree, `@abmex/ui`). Plan at `~/.claude/plans/resilient-skipping-snail.md`.
+- Branch sync: mdeditor `main` bff3fed→f435cbd, `development` ee4ffec→f435cbd; wxt-prompt
+  `main` c1e9573→63c22c3. 7 local mdeditor branches have gone upstreams (not deleted).
+- Lane 1 (Opus sub-agent, 25-min gate, finished 6m12s): tabs family in the kit, 0.5.0.
+- Lane 2 inline: React 19 bump (fixed `useRef()` arg, unused React imports), stylesheet
+  rewired to the Phosphor shadcn adapter, kit linked → blank page (`Cannot read properties of
+  null (reading 'useContext')` = duplicate React from the linked package's node_modules) →
+  `resolve.dedupe`; switched to vendored tarball for Docker; wired Tabs; browser-verified
+  Sheets/Rail/toggle/Ctrl+K/light on a static `vite preview :15252`.
+- Nothing committed in either repo.
+
+
+## 2026-10-03/04 — `/impeccable typeset` + tab-bar mockups
+
+- **Typeset target:** editor app `src/` (user choice). Browser evidence before:
+  markdown h1/h2/h3 computed 16px/400 = body; `ul` `list-style: none`.
+  Cause: Tailwind preflight; live renderer `MarkdownRenderer_orig.tsx` set only
+  inline hex borders/colours, never sizes.
+- **Fix:** `.markdown-content` ramp in `src/styles/index.css` (unlayered, so it
+  beats preflight); inline styles deleted from renderer; textarea
+  `leading-relaxed caret-primary`; preview badges 10.4px → 12px. After:
+  h1 30/700, h2 24/700, h3 20/600, body 16/1.6, measure 688px, bullets back.
+  Light + dark screenshots checked.
+- **Verification:** eslint `--max-warnings=0` on changed tsx clean;
+  `pnpm test` 41 + 12 pass (first run flaked once on a db-sidecar
+  "backup written" assertion, unrelated; rerun green). `tsc` printed nothing —
+  not confirmed it checked files. Narrow viewport not checked.
+- **Incident:** PowerShell bulk replace corrupted `UrlPreview.tsx` (`@(@(a,b))`
+  flattened → every `t` became `e`). File was clean at HEAD; restored with
+  `git checkout`, edit redone with Edit tool. Final diff 1 line.
+- **Dev container:** `mdeditor-frontend-dev-1` had no source bind, so edits were
+  `docker cp`'d in for verification (ephemeral). The parallel docker-dev-watch
+  lane (`pnpm docker:dev`, compose `watch` sync) addresses this properly.
+- **Tab-bar mockups:** user asked for 4 replacements of the current capsule bar.
+  Design canvas https://claude.ai/artifact/ARmmm8pYeKfRKW8EHexF34 —
+  A Ledger, B Sheets, C Switcher, D Index rail; all interactive, real tab
+  names, docdex tokens. Recommended A + C's Ctrl K jump list. Not
+  render-verified (canvas type forbids unrequested verification).
+- Nothing committed this session.
+
+## 2026-10-01 — Impeccable init + dual-agent critique + TabSystem CCC analysis
+
+- **`/impeccable init`** — Target `design-system/ui` (inherits root PRODUCT.md +
+  DESIGN.md). Existing PRODUCT.md confirmed current by user; untouched. Recorded
+  `"buildPath": "code"` (code-first) to `.impeccable/config.json`.
+- **`/impeccable critique` src/App.tsx** — First run for slug `src-app-tsx`,
+  dual-agent (A design review, B detector evidence, isolated). **Score 21/40.
+  Weak where Operate tools must be strong: control, efficiency, recovery.**
+  Snapshot: `.impeccable/critique/2026-10-01T21-07-26Z__src-app-tsx.md`.
+  - User priorities: safety+feedback first; all 5 issues in scope.
+  - P0 no tab-close undo; P0 silent file rejection; P1 persistence reassurance;
+    P1 new-tab menu (7 flat options); P2 DESIGN.md self-violations.
+  - Detector: 114 findings, large demo-fixture/string-literal noise tail.
+    Actionable core = legacy `.mexican-*` hex block + undocumented inline styles
+    in 3 preview components. **Detector defect found: `impeccable.cmd:62` bare
+    `exit /b` swallows exit code — 114 findings exited 0.**
+- **TabSystem CCC violation** — user screenshotted the tab bar, flagged violation
+  of `concept/composable-compound-components`. My analysis + GLM 5.3 review:
+  - Stand: CCC-2 (root reaches into delegable internals), CCC-5 (parts
+    file-internal, unexported, unforkable), CCC-6 (placement arbitration props).
+  - Withdraw CCC-1 (TabSystem not labeled atom) and CCC-4 (cva variants are
+    config-through-props, not subtype/inheritance).
+  - **Sharpest correction (GLM): the `tabs` data-array prop + 12 behavioral
+    props is the core config-over-composition sin — the close-button props are
+    symptoms.**
+  - Corrected refactor design: atoms (Tab.Icon, Tab.Label absorbing rename,
+    Tab.CloseButton, ScrollArrow, NewTabButton); compounds (Tab, TabList with
+    Arrow+NewTab slots, SortableTabList for opt-in DnD, TabPanel w/ explicit
+    `value`); root Tabs = Radix Root + memoized Context, controlled/uncontrolled,
+    no DnD ownership. Reviewer gaps to honor: per-tab `value` identity, per-part
+    forwardRef, classNames slot keep-or-kill, demo-app migration plan.
+- **KB write** — session note at
+  `projects/mdeditor/session-2026-10-01-impeccable-init-critique-tabsystem-ccc`
+  (master-kb). Linked from canonical `indices/index-agent-kb`.
+  - **Incident:** `edit_note` with `operation: append` against the wrong
+    identifier (`agent-kb/indices/index-agent-kb`) materialized a fresh minimal
+    note rather than erroring — a near-miss of overwriting a KB index. Caught
+    because the canonical index lives at `indices/index-agent-kb` and is intact.
+    Deleted the materialized dupe. Lesson logged in INSTRUCTIONAL_INSIGHTS.
+
 ## 2026-07-26 — Persistence hardening: found and fixed live document loss
 
 - **Both stacks up together for the first time.** prod (`5200`, nginx) and dev
@@ -111,3 +245,7 @@ _Newest-first running handoff log._
 See `docs/continuity/_archive/` (`HANDOFF.md`, `SESSION_HISTORY.md`,
 `PLANNING.md`, `TASKS.md`) for the April 2026 media-zoom incident and prior
 history. Key durable facts extracted into REMEMBER.md.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/interactive-ui-library-quirks-dnd-kit-radix-tabs-react-zoom-pan-pinch]]; [[reference/patterns/whole-array-sync-needs-a-revision-not-a-size-check]] (client loss vectors). Local content above is unchanged._

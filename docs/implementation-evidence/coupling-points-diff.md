@@ -49,3 +49,7 @@ ZERO HARDCODED EXTENSION/MIME REFERENCES
 | 503 | `onNewTab={() => handleNewTab('markdown')}` | "+" button click default — dropdown provides alternatives |
 
 These are all **registry key references** (the string `'markdown'`), not direct renderer imports or hardcoded rendering logic.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§1 coupling points). Local content above is unchanged._

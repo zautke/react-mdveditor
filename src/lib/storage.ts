@@ -515,7 +515,10 @@ export function flushOnUnload(key: string, value: unknown): void {
   bufferWrite(key, value)
   if (!hydrateOk) return
   try {
-    const blob = new Blob([JSON.stringify({ value })], { type: 'application/json' })
+    // Same revision guard as putState: a stale tab going hidden must not overwrite
+    // documents another tab has written since.
+    const body = key === 'documents' ? { value, revision: serverRevision } : { value }
+    const blob = new Blob([JSON.stringify(body)], { type: 'application/json' })
     navigator.sendBeacon(`${DB_BASE}/state/${encodeURIComponent(key)}`, blob)
   } catch {
     // Buffered above; it will sync on next load.

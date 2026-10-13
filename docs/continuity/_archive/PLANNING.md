@@ -425,3 +425,7 @@ Review fixes applied:
 - `types.ts` priority convention updated
 
 Pending: G5 manual verification checklist at `localhost:5200` (see TASKS.md)
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/preserve-the-working-baseline-scope-churn-and-rewind]]; [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (ADR-1..10). Local content above is unchanged._

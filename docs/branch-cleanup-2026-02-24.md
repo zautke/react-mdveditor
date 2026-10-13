@@ -119,3 +119,7 @@ git for-each-ref --format='%(refname:short)' refs/heads refs/remotes/origin | so
 - No stale feature branches remain locally/remotely.
 - Unique work is either integrated into `development` or intentionally archived and closed.
 - `development` retains clean history without binary artifacts or accidental symlink/submodule additions.
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]] (branch audit addendum). Local content above is unchanged._

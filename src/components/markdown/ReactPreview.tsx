@@ -7,7 +7,7 @@
  *   in the app's React tree.  The component inherits Tailwind classes,
  *   design tokens, and the app's CSS context.
  *
- * - **Isolated**: A sandboxed `<iframe>` loads React from a CDN and
+ * - **Isolated**: A sandboxed `<iframe>` loads React and npm imports from the module service and
  *   transpiles + renders the code in complete JS/CSS isolation.
  *
  * Contract: accepts `{ content: string, documentId?: string }` per
@@ -24,8 +24,11 @@ import {
   type PreviewDiagnosticCode,
 } from '@/lib/react-preview/compile'
 import { buildScope, defaultScope } from '@/lib/react-preview/scope'
-import { extractImportSpecifiers } from '@/lib/react-preview/import-parser'
-import { CDN_BASE, pinnedCdnUrl } from '@/lib/react-preview/cdn'
+import {
+  RUNTIME_PROVIDED_IMPORTS,
+  extractImportSpecifiers,
+} from '@/lib/react-preview/import-parser'
+import { evaluateCjs, moduleUrl } from '@/lib/react-preview/modules'
 import {
   getMode as getSessionMode,
   setMode as setSessionMode,
@@ -36,10 +39,19 @@ import {
 
 const MIN_HEIGHT = 200
 
-/** CDN base for loading React into the isolated iframe. */
-const REACT_CDN = 'https://esm.sh'
-const REACT_VERSION = '18.3.1'
-const SUCRASE_VERSION = '3.35.0'
+/**
+ * What the isolated iframe loads for itself from the module service, in
+ * evaluation order: each entry is bundled with the earlier ones left external,
+ * so the iframe ends up with exactly one React. Sucrase transpiles the user's
+ * code inside the iframe.
+ */
+const IFRAME_RUNTIME: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['react', []],
+  ['react-dom', ['react']],
+  ['react-dom/client', ['react', 'react-dom']],
+  ['react/jsx-runtime', ['react']],
+  ['sucrase', []],
+]
 
 const BLOCKING_DIAGNOSTIC_CODES = new Set<PreviewDiagnosticCode>([
   'UNSUPPORTED_IMPORT',
@@ -52,13 +64,6 @@ const FALLBACK_ELIGIBLE_ERROR_PATTERNS = [
   /cannot find module/i,
   /cannot use import statement outside a module/i,
   /unexpected token\s+(?:import|export)/i,
-  // Two React copies. A CDN package builds against the CDN's React, while
-  // shared mode renders into the app's bundled React, so the package's hooks
-  // read a null dispatcher. Nothing the user can fix in their code — but the
-  // isolated iframe has exactly one React, so it renders fine there.
-  /invalid hook call/i,
-  /cannot read propert(?:y|ies).*\buse[A-Z]\w*/i,
-  /reactcurrentdispatcher/i,
 ]
 
 const fallbackAttemptedKeys = new Set<string>()
@@ -91,10 +96,14 @@ function isFallbackEligibleError(error: string): boolean {
 
 /**
  * Builds a self-contained HTML document that:
- * 1. Loads React 18 + ReactDOM from esm.sh
- * 2. Loads Sucrase for in-iframe JSX transpilation
+ * 1. Loads React, ReactDOM and Sucrase from the module service (one React)
+ * 2. Loads every bare import the user's code references, keyed by its exact
+ *    specifier, with React left external so packages share the iframe's React
  * 3. Transpiles and renders the user's code
  * 4. Posts resize events to the parent for auto-height
+ *
+ * The iframe is sandboxed with an opaque origin, so module URLs are made
+ * absolute here and the module service answers with open CORS.
  */
 function buildIframeDoc(code: string, externalPackages: string[] = []): string {
   // Escape the code for embedding inside a JS template literal
@@ -103,36 +112,16 @@ function buildIframeDoc(code: string, externalPackages: string[] = []): string {
     .replace(/`/g, '\\`')
     .replace(/\$/g, '\\$')
 
-  // Fetch each bare npm import the user's code references, keyed by specifier
-  // so the `require` shim below can hand it back. Failures are reported per
-  // package instead of taking down the whole preview.
-  const externalLoader = externalPackages.length
-    ? `
-    const externals = {};
-    const externalErrors = [];
-    // Flag namespaces as ES modules so the CJS interop below unwraps \`default\`
-    // instead of wrapping the namespace. See withEsModuleInterop in cdn.ts.
-    const withEsModuleInterop = (mod) =>
-      mod !== null && typeof mod === 'object' ? { __esModule: true, ...mod } : mod;
-    await Promise.all(${JSON.stringify(externalPackages)}.map(async (pkg, i) => {
-      try {
-        externals[pkg] = withEsModuleInterop(await import(${JSON.stringify(
-          externalPackages.map((pkg) => pinnedCdnUrl(pkg)),
-        )}[i]));
-      } catch (err) {
-        externalErrors.push(
-          'Failed to load "' + pkg + '" from ${CDN_BASE}: ' + (err && err.message ? err.message : String(err))
-        );
-      }
-    }));
-    if (externalErrors.length > 0) {
-      const warn = document.createElement('pre');
-      warn.style.cssText = 'color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:0.75rem 1rem;white-space:pre-wrap;font-size:0.8rem;';
-      warn.textContent = externalErrors.join('\\n');
-      document.body.insertBefore(warn, document.getElementById('root'));
-    }`
-    : `
-    const externals = {};`
+  const absolute = (specifier: string, external: readonly string[]) =>
+    new URL(moduleUrl(specifier, external), window.location.href).href
+  const runtime = IFRAME_RUNTIME.map(([specifier, external]) => [
+    specifier,
+    absolute(specifier, external),
+  ])
+  const packages = externalPackages.map((specifier) => [
+    specifier,
+    absolute(specifier, RUNTIME_PROVIDED_IMPORTS),
+  ])
 
   return `<!DOCTYPE html>
 <html>
@@ -146,38 +135,73 @@ function buildIframeDoc(code: string, externalPackages: string[] = []): string {
 <body>
   <div id="root"></div>
   <script type="module">
-    import React from '${REACT_CDN}/react@${REACT_VERSION}';
-    import ReactDOM from '${REACT_CDN}/react-dom@${REACT_VERSION}';
-    import * as ReactJsxRuntime from '${REACT_CDN}/react@${REACT_VERSION}/jsx-runtime';
-    import { transform } from '${REACT_CDN}/sucrase@${SUCRASE_VERSION}';
+    const evaluateCjs = ${evaluateCjs.toString()};
+    const showError = (err) => {
+      document.getElementById('root').innerHTML =
+        '<pre style="color:#ef4444;white-space:pre-wrap;font-size:0.85rem;">' +
+        String((err && err.message) || err).replace(/</g, '&lt;') +
+        '</pre>';
+    };
 
-    const { useState, useEffect, useRef, useMemo, useCallback, useContext,
-            useReducer, useId, Fragment, createElement, createContext,
-            forwardRef, memo, lazy, Suspense } = React;
-${externalLoader}
-
-    const userCode = \`${escapedCode}\`;
+    // Exact-specifier registry. A miss throws; it never falls back to a
+    // package root, which would hand back the wrong module silently.
+    const modules = {};
+    const require = (id) => {
+      if (Object.prototype.hasOwnProperty.call(modules, id)) return modules[id];
+      throw new Error("Module not found: '" + id + "'");
+    };
+    const fetchSource = async ([specifier, url]) => {
+      const response = await fetch(url);
+      const body = await response.text();
+      if (!response.ok) {
+        throw new Error("Failed to load '" + specifier + "' from the module service: " + body);
+      }
+      return body;
+    };
 
     try {
-      const { code: transpiled } = transform(userCode, {
+      const runtime = ${JSON.stringify(runtime)};
+      const packages = ${JSON.stringify(packages)};
+      const [runtimeSources, packageSources] = await Promise.all([
+        Promise.all(runtime.map(fetchSource)),
+        Promise.allSettled(packages.map(fetchSource)),
+      ]);
+      runtime.forEach(([specifier], i) => {
+        modules[specifier] = evaluateCjs(runtimeSources[i], require);
+      });
+
+      // A package that fails is reported, not fatal — the rest still renders.
+      const externalErrors = [];
+      packages.forEach(([specifier], i) => {
+        const source = packageSources[i];
+        if (source.status === 'rejected') return externalErrors.push(source.reason.message);
+        try {
+          modules[specifier] = evaluateCjs(source.value, require);
+        } catch (err) {
+          externalErrors.push("Failed to evaluate '" + specifier + "': " + err.message);
+        }
+      });
+      if (externalErrors.length > 0) {
+        const warn = document.createElement('pre');
+        warn.style.cssText = 'color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:0.75rem 1rem;white-space:pre-wrap;font-size:0.8rem;';
+        warn.textContent = externalErrors.join('\\n');
+        document.body.insertBefore(warn, document.getElementById('root'));
+      }
+
+      const React = modules['react'];
+      const ReactDOMClient = modules['react-dom/client'];
+      const { useState, useEffect, useRef, useMemo, useCallback, useContext,
+              useReducer, useId, Fragment, createElement, createContext,
+              forwardRef, memo, lazy, Suspense } = React;
+
+      const userCode = \`${escapedCode}\`;
+      const { code: transpiled } = modules['sucrase'].transform(userCode, {
         transforms: ['jsx', 'typescript', 'imports'],
         production: true,
       });
 
       const exports = {};
       const module = { exports };
-      const require = (mod) => {
-        if (mod === 'react') return React;
-        if (mod === 'react-dom') return ReactDOM;
-        if (mod === 'react/jsx-runtime') return ReactJsxRuntime;
-        if (mod in externals) return externals[mod];
-        // Deep import into a package that was loaded at its root, e.g.
-        // 'lucide-react/icons/x' when 'lucide-react' is present.
-        const root = mod.startsWith('@') ? mod.split('/').slice(0, 2).join('/') : mod.split('/')[0];
-        if (root in externals) return externals[root];
-        throw new Error('Module not found: ' + mod);
-      };
-
       const fn = new Function(
         'React', 'exports', 'module', 'require',
         'useState', 'useEffect', 'useRef', 'useMemo', 'useCallback',
@@ -195,7 +219,11 @@ ${externalLoader}
       );
 
       const Component = module.exports.default || module.exports;
-      const root = ReactDOM.createRoot(document.getElementById('root'));
+      // Render errors happen after this try block returns; surface them
+      // instead of leaving a blank frame.
+      const root = ReactDOMClient.createRoot(document.getElementById('root'), {
+        onUncaughtError: showError,
+      });
 
       if (React.isValidElement(Component)) {
         root.render(Component);
@@ -207,10 +235,7 @@ ${externalLoader}
         throw new Error('No renderable export found. Add export default for your component.');
       }
     } catch (err) {
-      document.getElementById('root').innerHTML =
-        '<pre style="color:#ef4444;white-space:pre-wrap;font-size:0.85rem;">' +
-        (err.message || String(err)).replace(/</g, '&lt;') +
-        '</pre>';
+      showError(err);
     }
 
     // Resize observer — posts height to parent
@@ -260,39 +285,42 @@ function SharedPreview({
   code: string
   onErrorChange: (error: string | null) => void
 }) {
-  // Bare npm specifiers in the user's code, resolved from the CDN below.
+  // Bare npm specifiers in the user's code, resolved by the module service below.
   const packages = useMemo(() => extractImportSpecifiers(code), [code])
   // Stable dependency — `packages` is a fresh array each render.
   const packagesKey = packages.join(' ')
 
-  const [scope, setScope] = useState<Scope>(defaultScope)
-  const [scopeErrors, setScopeErrors] = useState<string[]>([])
-  const [isLoadingScope, setIsLoadingScope] = useState(false)
+  // The scope remembers which specifier set it was built for. Loading is
+  // derived from that, so it is already true on the very first render — an
+  // effect-set flag left one render running the real code against a scope
+  // without its imports, and that spurious "Module not found" tripped the
+  // auto-fallback to Isolated mode.
+  const [loaded, setLoaded] = useState<{ key: string; scope: Scope; errors: string[] }>({
+    key: '',
+    scope: defaultScope,
+    errors: [],
+  })
+  const isLoadingScope = packages.length > 0 && loaded.key !== packagesKey
+  const scope = packages.length > 0 ? loaded.scope : defaultScope
+  const scopeErrors = packages.length > 0 && !isLoadingScope ? loaded.errors : []
 
   useEffect(() => {
-    if (packages.length === 0) {
-      setScope(defaultScope)
-      setScopeErrors([])
-      setIsLoadingScope(false)
-      return
-    }
+    if (packages.length === 0) return
 
     // Guards against an earlier, slower fetch overwriting a later one.
     let cancelled = false
-    setIsLoadingScope(true)
 
     buildScope(packages)
       .then(({ scope: nextScope, errors }) => {
-        if (cancelled) return
-        setScope(nextScope)
-        setScopeErrors(errors)
+        if (!cancelled) setLoaded({ key: packagesKey, scope: nextScope, errors })
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        setScopeErrors([err instanceof Error ? err.message : String(err)])
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingScope(false)
+        setLoaded({
+          key: packagesKey,
+          scope: defaultScope,
+          errors: [err instanceof Error ? err.message : String(err)],
+        })
       })
 
     return () => {
@@ -326,14 +354,14 @@ function SharedPreview({
           style={{
             padding: '0.5rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            backgroundColor: 'var(--muted)',
+            border: '1px solid var(--border)',
             borderRadius: '6px',
-            color: '#475569',
+            color: 'var(--muted-foreground)',
             fontSize: '0.8rem',
           }}
         >
-          {`Loading ${packages.length} package${packages.length === 1 ? '' : 's'} from CDN: ${packages.join(', ')}`}
+          {`Loading ${packages.length} package${packages.length === 1 ? '' : 's'} from the module service: ${packages.join(', ')}`}
         </div>
       )}
       {scopeErrors.length > 0 && (
@@ -341,10 +369,10 @@ function SharedPreview({
           style={{
             padding: '0.75rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a',
+            backgroundColor: 'var(--ph-warning-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-warning) 40%, transparent)',
             borderRadius: '6px',
-            color: '#b45309',
+            color: 'var(--ph-warning-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
             fontSize: '0.8rem',
             whiteSpace: 'pre-wrap',
@@ -359,12 +387,12 @@ function SharedPreview({
           style={{
             padding: '0.75rem 1rem',
             marginBottom: '0.5rem',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
+            backgroundColor: 'var(--ph-danger-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-danger) 40%, transparent)',
             borderRadius: '6px',
-            color: '#dc2626',
+            color: 'var(--ph-danger-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -438,12 +466,12 @@ function DiagnosticsPanel({ diagnostics }: { diagnostics: readonly PreviewDiagno
           key={`${diagnostic.code}-${index}`}
           style={{
             padding: '0.75rem 1rem',
-            backgroundColor: '#fef2f2',
-            border: '1px solid #fecaca',
+            backgroundColor: 'var(--ph-danger-soft)',
+            border: '1px solid color-mix(in oklab, var(--ph-danger) 40%, transparent)',
             borderRadius: '6px',
-            color: '#b91c1c',
+            color: 'var(--ph-danger-soft-fg)',
             fontFamily: 'ui-monospace, SFMono-Regular, monospace',
-            fontSize: '0.8rem',
+            fontSize: '0.875rem',
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
           }}
@@ -503,9 +531,9 @@ function ReactPreview({ content, documentId }: RendererProps) {
         style={{
           position: 'relative',
           minHeight: `${MIN_HEIGHT}px`,
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--border)',
           borderRadius: '8px',
-          backgroundColor: '#f8fafc',
+          backgroundColor: 'var(--muted)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -514,9 +542,8 @@ function ReactPreview({ content, documentId }: RendererProps) {
         <BadgeLabel />
         <p
           style={{
-            color: '#94a3b8',
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '0.9rem',
+            color: 'var(--muted-foreground)',
+            fontSize: '0.875rem',
             fontStyle: 'italic',
           }}
         >
@@ -531,7 +558,7 @@ function ReactPreview({ content, documentId }: RendererProps) {
       style={{
         position: 'relative',
         minHeight: `${MIN_HEIGHT}px`,
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--border)',
         borderRadius: '8px',
         overflow: 'hidden',
         backgroundColor: '#ffffff',
@@ -544,9 +571,9 @@ function ReactPreview({ content, documentId }: RendererProps) {
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0.35rem 0.5rem',
-          backgroundColor: '#f1f5f9',
-          borderBottom: '1px solid #e2e8f0',
-          fontSize: '0.7rem',
+          backgroundColor: 'var(--muted)',
+          borderBottom: '1px solid var(--border)',
+          fontSize: '0.75rem',
         }}
       >
         {/* Mode toggle */}
@@ -613,10 +640,10 @@ function ModeButton({
         borderRadius: '4px',
         border: 'none',
         cursor: 'pointer',
-        fontSize: '0.65rem',
+        fontSize: '0.75rem',
         fontWeight: active ? 600 : 400,
-        backgroundColor: active ? '#3b82f6' : 'transparent',
-        color: active ? '#ffffff' : '#64748b',
+        backgroundColor: active ? 'var(--primary)' : 'transparent',
+        color: active ? 'var(--primary-foreground)' : 'var(--muted-foreground)',
         transition: 'all 0.15s ease',
       }}
     >
@@ -629,12 +656,12 @@ function BadgeLabel() {
   return (
     <span
       style={{
-        fontSize: '0.65rem',
+        fontSize: '0.75rem',
         fontWeight: 600,
         textTransform: 'uppercase',
         letterSpacing: '0.05em',
-        color: '#64748b',
-        backgroundColor: '#e2e8f0',
+        color: 'var(--muted-foreground)',
+        backgroundColor: 'var(--secondary)',
         padding: '0.15rem 0.5rem',
         borderRadius: '4px',
         lineHeight: 1.4,

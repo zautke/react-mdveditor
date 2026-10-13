@@ -1,9 +1,20 @@
 # TASKS
 
-_Checkbox state + follow-ups. Supersede stale items in place._
-_Last refreshed: 2026-08-16._
+_Current checkbox status is in newest dated section. Older sections remain as dated history; do not treat their statuses as current without rechecking._
+_Last refreshed: 2026-10-12._
 
-## Done — React preview CDN imports (2026-08-16)
+## Current checkpoint — React Preview and branch audit (2026-10-12)
+
+- [x] Commit React Preview npm subpath resolver and MessageBubble regression test: `c75146f0bdd3baa8a41315ed4cce4588774a6803`.
+- [x] Verify live `:5250` source endpoints serve parser preserving full npm subpaths and ReactPreview using the module sidecar. Exact image revision and browser render are not proven.
+- [x] Audit all 10 local branches, remote heads, sole registered worktree, top 20 commits, open PR #1, stash/reflog/unreachable objects; two independent read-only reviews completed and report corrections applied. Full evidence: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md).
+- [x] Preserve current worktree state: tracked `.claude` symlink deletion, 17 untracked agent/config directories, and audit report remain untouched by cleanup.
+- [ ] PR integration remains pending: `main` and `development` are `f435cbdf`; PR #1 targets `main` at remote `9a2ffbc`; local `c75146f` is unpushed. No push or merge ran.
+- [ ] Review/delete six reachable stale local refs only when cleanup is authorized; keep `fix/react-doc-imports-adagio` and orphan `f847536a` until unique work is reviewed. No ref deletion ran.
+
+KB entry read-back verified, including all 20 commits and reviewer addendum: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]] (tentative). Live `entity` schema validation has no registered schema. Neo4j smoke query passed, but typed mirror projection did not run because the project hub has date-only `created_at` and linked session has no `created_at`.
+
+## Historical — React preview CDN imports (2026-08-16; sidecar approach added 2026-10-12)
 
 Salvaged `on-deck/fix-react-doc-imports-adagio`, the top follow-up from the
 consolidation. React preview documents can now import published npm packages.
@@ -105,48 +116,117 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
       A stale `design-system/ui/dist` made `tsc` report `onRenameTab` missing
       from source that declares it. `apps/tabbar-harness` already does this
 
-## Done — persistence (2026-07-26)
+## UI pass 2 (2026-10-05)
 
-- [x] Start prod **and** dev containers together on one shared persistence source
-- [x] Prove the shared source by identity (`instanceId` + host `dbFileId` match
-      across `:5200` and `:5250`), not just by behaviour
-- [x] Fix `nginx.conf` `/api/db` prefix strip — prod persistence was 404ing
-      (`//state`) and had been silently offline for its entire existence
-- [x] Fix `frontend-dev` crash loop (`pnpm dev` runs a host-only supervisor;
-      container now runs `pnpm exec vite`)
-- [x] Fix `vite.config.ts` env precedence — `.env` was overriding compose values
-- [x] Bind-mount the dev TLS cert directory at `/certs`
-- [x] Rescue 10 backup snapshots stranded in the container's writable layer
-- [x] Bind the database **directory** instead of the `.db` file, so the journal
-      and backups live on the host
-- [x] Make backup dir / retention / interval configurable; correct `backup.ts`'s
-      two false docstring claims (WAL, "named volume")
-- [x] Optimistic concurrency: `meta.revision`, `__revision` on read, `409
-      stale_revision` on stale write — **the actual document-loss fix**
-- [x] Guard `DELETE /state/documents` (was an unguarded full wipe)
-- [x] Non-array `documents` payload is now `400 invalid_payload` (was a silent 200)
-- [x] Client: unique first-run id, no buffering of an untouched placeholder
-- [x] Client: revision-driven re-adopt of merged state (was keyed off a status
-      edge that never fired for the case that mattered)
-- [x] Client: tombstones offline-only + purged on hydrate
-- [x] Client: unconditional `pagehide`/`beforeunload` flush
-- [x] Rewire orphaned `db-schema.test.mjs` into `node:test` + `pnpm test`
-- [x] New suites: `state-http`, `durability` (SIGKILL), `src/lib/storage.test.mjs`
-- [x] `scripts/verify-persistence.sh` + `make test` / `make verify-persistence`
-      / `make both-up` / `make stack-down` / `make db-backup`
-- [x] Scope `prod-down`/`dev-down` so they stop only their own frontend — a bare
-      project `down` was taking the shared database sidecar with it
-- [x] Sync `scripts/list-tasks.ps1` with the Makefile; correct `MAKEFILE.md`'s
-      false "mutually exclusive" claim
-- [x] Strip the UTF-8 BOM from `.env` (broke `source .env` in bash)
-- [x] Branch audit: archive `archive/*` tags pushed, absorbed persistence
-      branches deleted local + remote
+- [x] D1 browser protocol adapted (docs + kb), plus the no-Playwright correction
+- [x] D2 generic lessons promoted to global kb (13 new, 12 updated), with local pointers
+- [x] Paste bar removed
+- [x] Kit `mask-fade` folder plus utility, applied to the sheet strip and rail
+- [x] Folder tabs, light palette from the mockup, paper pane on the folder
+- [x] Icon orientation toggle grouped with the Switcher caret
+- [x] New split button in the toolbar; gear icon
+- [x] ThemeToggle exported (SMIL morph), slider, controller, pre-paint; hidden under `system`
+- [x] Viewport fill; 4 widths verified in real Chrome; phone drawer
+- [x] Edge capsule max(14px,2vw)
+- [x] Storage beacon carries revision (+ test)
+- [x] Final Fable conformance review: APPROVE WITH FIXES. The toolbar was hidden below lg while editing; it now sits above the pane row (verified at 390 in real Chrome). The review's Playwright items were rejected under the user's no-Playwright rule.
+- [ ] Commit kit worktree + app (when user asks)
+- [ ] User decision: stray docs `Untitled-34`, `DocC`
+- [ ] `docs/data-persistence.md` WAL statement stale (DELETE since 2026-07-26)
 
-## Open follow-ups
+## Phosphor port — remediation (2026-10-05)
+
+- [x] 3-reviewer regression audit; kb incident + root unattested-claims entries
+- [x] Commit, push, PR #1 updated; origin/main merged (PR CLEAN)
+- [x] Kit parity fixes on wxt-prompt `feat/abmex-tabs` (pushed, no PR)
+- [x] App fixes: light default + theme setting, preview scroll, tokens, React parity, reduced motion
+- [x] Harness retargeted; Playwright 7/1 skipped
+- [x] Docker dev image builds (`**/node_modules` in .dockerignore); verified on spare port 15253
+- [x] `mdeditor-frontend-dev-1` up on :5250 (fresh `pnpm docker:dev`, 2026-10-05 ~12:00); Excalidraw resolves
+- [ ] Open an Excalidraw document in the browser once one exists (none in the live DB)
+- [x] Mermaid dark/light + Settings theme select verified in browser (dev container)
+- [x] Switcher Ctrl+K app-owned (kit `af16094`, app `0f425e3`)
+- [ ] `ph-` prefix rename when the @abmex/themes extraction lands
+- [x] Lean `@abmex/ui/tabs` imports (no root barrel in docdex)
+
+## Phosphor port (2026-10-04)
+
+- [x] Locate org DS SSoT: Phosphor / `@abmex/ui` (wxt-prompt phosphor worktree).
+- [x] Tabs family in the kit (B Sheets, D Rail, toggle, C Switcher, Sortable). Uncommitted.
+- [x] docdex: React 19.2, Tailwind 4.3, Phosphor shadcn adapter, kit vendored, Tabs wired,
+      settings control, old tab system + dead renderers deleted. Uncommitted.
+- [ ] **Commit** kit worktree, then docdex (user say-so).
+- [ ] `pnpm docker:dev` rebuild with `vendor/abmex-ui-0.5.0.tgz`; verify :5250.
+- [ ] Step 4 sweep: raw hex in HtmlPreview/ReactPreview/UrlPreview, `.app-icon-button-transparent`
+      oklch literals (index.css), `ring-white/30`, `bg-amber-500/10`, `text-emerald-400`,
+      sonner theme → Phosphor roles.
+- [ ] Theme switch (dark default; `.light` class) — none exists in the app.
+- [ ] Rail "Pinned" group and "Type · time" meta: no pin/timestamp in the document model; add
+      `updatedAt` + pin flag or drop from the rail spec.
+- [ ] Kit: per-part READMEs, design-sync push of Tabs preview, mockup-fidelity pass against
+      `tabs-canvas/project/{Sheets,Rail,Switcher}.dc.html`.
+- [ ] `vite.config.ts` has 4 pre-existing TS errors under `tsconfig.node.json` (sidecar-health
+      .mjs types); `typecheck` script scoped to the app tsconfig for now.
+- [ ] `@heroui/*` got auto-installed as peers of `@abmex/ui` (auto-install-peers=true); unused,
+      tree-shaken — consider `pnpm.peerDependencyRules.ignoreMissing`.
+- [ ] largo audit: ssh `Permission denied (publickey…)`; unlock on largo first.
+
+## Typeset + tab bar (2026-10-03/04)
+
+- [x] Rendered-markdown type ramp (`.markdown-content`, index.css) — headings,
+      lists, links, tables, blockquote, hr, inline code; measure 43rem.
+- [x] Inline hex styles removed from `MarkdownRenderer_orig.tsx`; off-ramp
+      0.65/0.7/0.8/0.9rem sizes snapped in Html/React/UrlPreview.
+- [x] DESIGN.md "Rendered Document Ramp" section; detector ignore for
+      documented `1rem` (`.impeccable/config.json`).
+- [ ] **Commit typeset diff** (6 src files + DESIGN.md) — uncommitted.
+- [ ] **[P1] Global reset bug** — unlayered `* { margin:0; padding:0 }`
+      (`src/styles/index.css` ~L861) overrides every layered Tailwind spacing
+      utility; preview `p-4` computes 0px, text flush to pane edge. Remove or
+      move into `@layer base`, then audit spacing app-wide. `/impeccable layout`.
+- [ ] **Tab-bar direction** — user to choose A/B/C/D on
+      https://claude.ai/artifact/ARmmm8pYeKfRKW8EHexF34; build it as part of
+      the CCC refactor.
+- [ ] Preview chrome colours still raw hex/slate in HtmlPreview, ReactPreview,
+      UrlPreview (`#64748b`, `#3b82f6`, `#fef2f2`…) — `/impeccable colorize`
+      or polish sweep.
+- [ ] Legacy `.mexican-*` block (incl. gradient-text, hook findings ~L1381/1388)
+      and dead renderers `MarkdownRenderer.tsx`, `MDRendererTW.tsx`, `AppTW.tsx`
+      — delete in the token sweep.
+
+## Design governance (2026-10-01, from `/impeccable critique`)
+
+- [ ] **[P0] Tab-close undo** — `handleDeleteTab` (EditorWithProview.tsx:700)
+      destroys a tab on one misclick with no confirm/undo. Fix: sonner toast
+      with "Tab closed — Undo" (5s), restoring doc + position. No modal.
+      Via `/impeccable harden`.
+- [ ] **[P0] File-rejection feedback** — rejected drops hit `console.warn` only
+      (EditorWithProview.tsx:652-655, 731-734). Fix: `toast.error` with the
+      `validateFile` reason. Also "Upload file" → "Open file" copy lie.
+      Via `/impeccable clarify`.
+- [ ] **[P1] Persistence reassurance** — no positive sync beat; buffer-full copy
+      names no remedy (`persistence-status.tsx`). Fix: transient "Changes
+      synced ✓" on reconnect; buffer-full → actionable copy + download action.
+      Via `/impeccable onboard`.
+- [ ] **[P1] New-tab menu grouping** — 7 flat options (`new-tab-dropdown.tsx`),
+      registry-driven. Fix: group Documents/Diagrams/Web or pin Markdown +
+      last-used; cap per-item stagger. Via `/impeccable layout`.
+- [ ] **[P2] Token sweep** — `ring-white/30` (MediaAssetFrame:63,
+      MediaZoomViewport:48, copy-icon-button:43), `bg-amber-500/10`,
+      `text-emerald-400`, `.mexican-*` legacy block in index.css, lucide→
+      react-feather. Via `/impeccable polish`.
+- [ ] **TabSystem CCC refactor** (designed 2026-10-01, GLM-reviewed) — split
+      19-prop god component into atoms + dot-notation compounds; DnD into
+      opt-in SortableTabList; TabPanel explicit `value`. Not started.
+- [ ] **Detector defect** — `impeccable.cmd:62` bare `exit /b` swallows the
+      findings exit code (114 findings exited 0). Fix: `exit /b %ERRORLEVEL%`.
+
+## Open follow-ups (carried from 2026-07-26)
 
 - [ ] **Surface `useSidecarStatus()` in the UI.** Zero consumers today, so
       `offline` and `buffer-full` are invisible. `buffer-full` means typing is no
-      longer captured anywhere — it must not render nothing.
+      longer captured anywhere — it must not render nothing. (Overlaps critique
+      P1 persistence reassurance.)
 - [ ] **CI** — deferred by decision ("tag for downstream"). All 49 tests are
       hermetic (temp dirs, spawned sidecars, no Docker, no host paths) and would
       run as-is on `node --test`. Nothing runs on push today.
@@ -163,9 +243,23 @@ both at `bf1f799`, one worktree, 0 unreachable commits.
 - [ ] Decide whether to open PRs for `feat/modal-diagram-zoom-pan` and
       `feat/media-copy-snapshot`.
 
+## Done — persistence (2026-07-26)
+
+- [x] Both stacks on one shared db-sidecar (identity-proven via instanceId + dbFileId)
+- [x] Optimistic concurrency: `meta.revision` → `409 stale_revision` → re-read/merge
+- [x] Directory bind for db + backups; journal_mode=DELETE pinned by test
+- [x] nginx `/api/db/` prefix-strip, dev crash loop, vite env precedence fixes
+- [x] 49 `pnpm test` + 16 `verify-persistence.sh` assertions, all green
+- [x] Client: unique first-run id, tombstone purge, unload flush, revision re-adopt
+- [x] Branch audit: archive tags pushed, absorbed branches deleted
+
 ## Verification commands
 
 - `pnpm typecheck && pnpm lint && pnpm build`
 - `pnpm test` — 49 tests
 - `bash scripts/verify-persistence.sh` — 16 end-to-end assertions, both stacks
 - `make both-up` / `make list`
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]]; [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]]; [[reference/docker-desktop-dev-stack-gotchas-build-context-bind-mounts-proxies]] (Vite serve/preview); [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (import() interop). Local content above is unchanged._

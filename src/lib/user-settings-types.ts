@@ -20,8 +20,17 @@ export interface UserSettings {
    * On fetch failure, the modal opens with the URL pre-filled.
    */
   urlDragAutoFetch: boolean
+  /** Tab bar layout: horizontal sheets or the vertical index rail. */
+  tabOrientation: 'horizontal' | 'vertical'
+  /** Colour theme; 'system' follows the OS. */
+  theme: 'light' | 'dark' | 'system'
+  /** Light/dark cross-fade duration in ms (150–1000). */
+  themeTransitionMs: number
 }
 
 export const DEFAULT_SETTINGS: UserSettings = {
   urlDragAutoFetch: false,
+  tabOrientation: 'horizontal',
+  theme: 'system',
+  themeTransitionMs: 550,
 }

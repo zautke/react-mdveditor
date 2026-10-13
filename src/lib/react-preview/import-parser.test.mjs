@@ -12,7 +12,23 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { extractImportSpecifiers, isBareSpecifier } from './import-parser.ts'
+import {
+  RUNTIME_PROVIDED_IMPORTS,
+  extractImportSpecifiers,
+  isBareSpecifier,
+} from './import-parser.ts'
+
+test('runtime-provided imports are exactly what the preview injects', () => {
+  // One list feeds the parser, the compiler and the scope's import map. When
+  // they disagreed, `import ReactDOM from 'react-dom'` was neither fetched nor
+  // provided and failed with "Module not found".
+  assert.deepEqual([...RUNTIME_PROVIDED_IMPORTS].sort(), [
+    'react',
+    'react-dom',
+    'react-dom/client',
+    'react/jsx-runtime',
+  ])
+})
 
 test('extracts bare package names from every import form', () => {
   const code = [
@@ -35,7 +51,10 @@ test('extracts bare package names from every import form', () => {
   ])
 })
 
-test('normalizes deep and scoped specifiers to the package root', () => {
+test('keeps deep and scoped subpaths verbatim', () => {
+  // The preview resolves each specifier exactly as written — react-runner looks
+  // imports up by the full string, and a subpath is a different module from its
+  // package root.
   const code = [
     "import { X } from '@radix-ui/react-icons'",
     "import { Y } from '@scope/pkg/deep/path'",
@@ -44,8 +63,27 @@ test('normalizes deep and scoped specifiers to the package root', () => {
 
   assert.deepEqual(extractImportSpecifiers(code).sort(), [
     '@radix-ui/react-icons',
-    '@scope/pkg',
-    'pkg',
+    '@scope/pkg/deep/path',
+    'pkg/deep/path',
+  ])
+})
+
+test('MessageBubble regression: subpath import is resolved on its own', () => {
+  // Collapsing this to 'react-syntax-highlighter' left `oneDark` undefined and
+  // surfaced as "Module not found: 'react-syntax-highlighter/dist/esm/styles/prism'".
+  const code = [
+    "import React from 'react'",
+    "import ReactMarkdown from 'react-markdown'",
+    "import remarkGfm from 'remark-gfm'",
+    "import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'",
+    "import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'",
+  ].join('\n')
+
+  assert.deepEqual(extractImportSpecifiers(code), [
+    'react-markdown',
+    'remark-gfm',
+    'react-syntax-highlighter',
+    'react-syntax-highlighter/dist/esm/styles/prism',
   ])
 })
 
@@ -54,6 +92,7 @@ test('excludes runtime built-ins and non-package specifiers', () => {
     "import React from 'react'",
     "import ReactDOM from 'react-dom'",
     "import { createRoot } from 'react-dom/client'",
+    "import { jsx } from 'react/jsx-runtime'",
     "import { local } from './local-file'",
     "import { up } from '../parent'",
     "import { abs } from '/absolute'",
@@ -64,14 +103,14 @@ test('excludes runtime built-ins and non-package specifiers', () => {
   assert.deepEqual(extractImportSpecifiers(code), [])
 })
 
-test('deduplicates repeated imports of the same package', () => {
+test('deduplicates repeated specifiers but keeps distinct subpaths', () => {
   const code = [
     "import { A } from 'lucide-react'",
     "import { B } from 'lucide-react/icons'",
     "import { C } from 'lucide-react'",
   ].join('\n')
 
-  assert.deepEqual(extractImportSpecifiers(code), ['lucide-react'])
+  assert.deepEqual(extractImportSpecifiers(code), ['lucide-react', 'lucide-react/icons'])
 })
 
 test('is not confused by repeated calls (global regex lastIndex is reset)', () => {
@@ -118,6 +157,7 @@ test('isBareSpecifier separates npm packages from paths and built-ins', () => {
     'data:text/javascript,1',
     'https://example.com/m.js',
     'react',
+    'react/jsx-runtime',
     'react-dom',
     'react-dom/client',
   ]) {

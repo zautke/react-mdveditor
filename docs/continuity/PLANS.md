@@ -1,41 +1,76 @@
 # PLANS
 
 _Source of truth for goals/phases. Rewritten in place; supersede stale facts._
-_Last refreshed: 2026-07-26._
+_Last refreshed: 2026-10-12._
 
-## Current goal
+## Current checkpoint — 2026-10-12
 
-**Stop losing documents.** Persistence must be correct under concurrent clients,
-proven by tests that run on every change, and wired identically into the prod and
-dev Docker stacks against one shared database.
+- The React Preview MessageBubble npm-subpath fix is committed locally as `c75146f0bdd3baa8a41315ed4cce4588774a6803` on `feat/tabs-polish`.
+- Live GETs from `https://127.0.0.1:5250` returned the transformed `import-parser.ts` and `ReactPreview.tsx`; parser preserves full package subpaths and ReactPreview resolves them through the module sidecar. The regression test is in the commit.
+- This proves the dev server serves the fix's source behavior. No app render/test ran in this audit; image revision remains unproved because no app-source SHA is exposed.
+- `main` and `development` both remain at `f435cbdf229180ffb09d47f0ccbebafe8d1477f9`. PR #1 remains open against `main`, remote head `9a2ffbc737639802768235577c1afae70fc82562`; local `c75146f` is unpushed. Shipping this fix to those branches needs PR integration, which this audit did not perform.
+- Complete inventory and evidence: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md). One registered worktree; preserve current branch/worktree. Six stale local refs are reachable elsewhere; `fix/react-doc-imports-adagio` has unique commits and orphan `f847536a` has significant continuity changes, so retain both for review.
+- Canonical KB audit note: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]]. It includes the complete commit inventory, reviewer corrections, KB bootstrap discrepancies, and unresolved schema/mirror limits.
+- KB mirror check remains unresolved: Neo4j HTTP smoke query passed, but no note projection ran. The live entity schema has no registered validator, and existing project/session timestamp fields do not meet typed-node requirements. Audit note stays tentative.
+- Audit made no ref/worktree/remote changes. Preserve the tracked `.claude` symlink deletion and 17 untracked agent/config directories; never sweep them into cleanup.
 
-Secondary (previous goal, complete): media-frame interaction polish — modal
-diagram zoom/pan and copy image/base64/source.
+## Historical plan snapshot — 2026-10-05 (superseded by checkpoint above)
 
-## Phases
+## Current goal at 2026-10-05
 
-1. **Stand both stacks up** — DONE. prod (`5200`) and dev (`5250`) run together
-   in one Compose project. `db-sidecar` is defined only in `compose.yml`, which
-   both merges include, so they *structurally* cannot diverge onto different
-   databases.
-2. **Find the real loss mechanism** — DONE. Not durability. A stale whole-array
-   PUT: `documents` persists as DELETE-then-INSERT and the only guard rejected an
-   empty payload, so an outdated client silently deleted what it could not see.
-3. **Fix it** — DONE. Optimistic concurrency end to end (`meta.revision` →
-   `__revision` → echoed on PUT → `409 stale_revision` → re-read and merge), plus
-   the client-side vectors: placeholder id collision, status-edge re-adoption,
-   accumulating tombstones, unload flush.
-4. **Make the safety net real** — DONE. Backups were being written into the
-   container's writable layer because only the `.db` file was bind-mounted. The
-   directory is now bound; snapshots are host-visible and immune to `down -v`.
-5. **Bake in the tests** — DONE. 41 persistence tests under `node --test` with no
-   new dependencies, plus a 16-assertion end-to-end script covering both stacks.
-6. **Remaining** — see TASKS.md. Notably: surface the storage status in the UI
-   (it degrades silently today), and CI (deferred by decision).
+- 2026-10-05: UI pass 2. The plan is `~/.claude/plans/resilient-skipping-snail.md`. The kit is at 0.6.4 with masks, folder tabs, theme toggle family and button group. The app has the toolbar regroup, phone drawer, capsule and viewport fill. Everything is uncommitted.
 
-## Current facts
+**Port docdex onto the org design system (Phosphor, `@abmex/ui`).** The tab system is
+the first module: built in the kit, imported here (2026-10-04, uncommitted). The rest of
+the chrome follows in the Step 4 sweep. Supersedes the "Kiln Workbench" DESIGN.md and
+the in-repo TabSystem CCC refactor (phase 4): the kit's `Tabs` compound IS that refactor.
 
-- HEAD `f63ad35` on `feat/media-copy-snapshot`, pushed.
+Previous goal (design governance, critique fixes) stays open underneath; the five
+critique issues are unchanged and now land on Phosphor parts.
+
+
+**Design governance pass: fix the critique's 5 priority issues and execute the
+TabSystem CCC refactor.** The persistence layer is correct and tested (2026-07-26);
+this cycle is about the chrome around it breaking the product's own promises
+(tab close with no undo, silent file rejection, invisible healthy sync state)
+and the tab system violating the CCC composability directive.
+
+Previous goal (complete 2026-07-26): **stop losing documents** — optimistic
+concurrency + both stacks on one shared db-sidecar. See `_archive` and prior
+phase notes below.
+
+## Historical phases (status snapshot 2026-10-05)
+
+1. **Persistence: stand stacks, find loss mechanism, fix, safety net, tests** —
+   ALL DONE (2026-07-26). Optimistic concurrency (`meta.revision` →
+   `409 stale_revision`), directory bind, 49 tests + 16 e2e assertions.
+2. **Critique** — DONE (2026-10-01). Dual-agent `/impeccable critique` of the
+   app shell scored 21/40; five priority issues identified and user-prioritized
+   (safety+feedback first).
+3. **Critique fixes** — OPEN. `/impeccable harden` (tab-close undo) →
+   `clarify` (file-rejection toasts) → `onboard` (persistence reassurance) →
+   `layout` (new-tab menu grouping) → `polish` (token sweep). User approved all 5.
+4. **TabSystem CCC refactor** — DESIGNED, not implemented. Replace the 19-prop
+   god component with dot-notation compound composition per
+   `concept/composable-compound-components`. See CURRENT_TASK_STATE.md.
+4a. **Typography** — DONE in working tree (2026-10-03), uncommitted.
+    Rendered-document ramp; see DESIGN.md.
+4b. **Tab-bar visual replacement** — DONE in working tree (2026-10-04): B Sheets + D Rail
+    with toggle, C Switcher as toolbar caret, all as `@abmex/ui` `Tabs` parts. Uncommitted.
+4c. **Phosphor port** — remediated 2026-10-05 (see TASKS); dev container verified on :5250. Remaining: `ph-` rename (blocked on extraction). Done: React 19.2, stylesheet on the shadcn adapter,
+    kit vendored (`vendor/abmex-ui-0.5.0.tgz`), tabs wired. Open: docker rebuild verify,
+    Step 4 colour sweep, theme switch, commits in both repos. See TASKS.md.
+5. **CI** — deferred by decision ("tag for downstream"); all 49 tests are
+   hermetic and CI-ready.
+
+## Current facts at 2026-10-05 (superseded)
+
+- HEAD `134d6ec` on `feat/tabs-polish` (2026-10-05); working tree carries uncommitted
+  typeset + docker-dev-watch + Phosphor-port changes (28 files). `main`/`development`
+  fast-forwarded to `f435cbd`.
+- Org DS kit: `C:/Users/me/dev/wxt-prompt/.worktrees/phosphor` `feat/phosphor-design-system`
+  HEAD `3b16926` + uncommitted tabs family (0.5.0).
+- React 19.2.7, Tailwind 4.3.3. `pnpm typecheck` = `tsc -p tsconfig.app.json --noEmit`.
 - One `db-sidecar` serves both stacks; verified by matching `instanceId` and
   host inode `dbFileId`.
 - Database: `${MDE_DB_DIR}/${MDE_DB_FILENAME}` =
@@ -48,6 +83,10 @@ diagram zoom/pan and copy image/base64/source.
 
 ## Non-goals
 
+- Keeping a docdex-local palette. DESIGN.md points at Phosphor; values are generated in
+  the kit's `palette.py`.
+- A `link:` to the sibling kit repo in `package.json` — outside the Docker build context.
+
 - **Switching SQLite to WAL.** Its `-shm` mmap is what breaks over a Docker
   Desktop bind mount. There is a test pinning `DELETE`.
 - Adding a second test runner or a DOM test environment — `storage.ts` resolves
@@ -57,3 +96,7 @@ diagram zoom/pan and copy image/base64/source.
   configuration.
 - Reintroducing GSAP or `@panzoom/panzoom` (the April 2026 rewrite that
   destabilised the app; fully rewound — see REMEMBER.md).
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/verification-lessons-run-the-thing-identity-assertions-parity-specs]] (no DOM test env). Local content above is unchanged._

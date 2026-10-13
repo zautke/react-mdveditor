@@ -5,8 +5,10 @@ import { defineConfig, loadEnv } from 'vite'
 import type { UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { themePrePaintScript } from '@abmex/ui/theme-toggle'
 import { mdeServerPlugin } from './src/lib/vite-plugin-mde-server'
-import { assertSidecarHealthy } from './scripts/sidecar-health.mjs'
+import { THEME_STORAGE_KEY } from './src/lib/theme-storage-key'
+import { waitForSidecarHealthy } from './scripts/sidecar-health.mjs'
 
 function parsePort(value: string | undefined, fallback: number): number {
   const port = Number.parseInt(value ?? '', 10)
@@ -72,7 +74,17 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const dbSidecarOrigin = env.MDE_DB_PROXY_ORIGIN
   if (command === 'serve') {
     if (!dbSidecarOrigin) throw new Error('MDE_DB_PROXY_ORIGIN must be configured')
-    await assertSidecarHealthy(dbSidecarOrigin)
+    // Retrying gate, not a single probe: a rejection here aborts config loading
+    // and kills the dev server, which `restart: unless-stopped` then turns into
+    // a crash loop. See waitForSidecarHealthy for the full rationale.
+    await waitForSidecarHealthy(dbSidecarOrigin, {
+      onRetry: ({ attempt, error }) => {
+        console.warn(
+          `[mde] db sidecar at ${dbSidecarOrigin} not ready ` +
+            `(attempt ${attempt}: ${error.message}); retrying…`,
+        )
+      },
+    })
   }
 
   return {
@@ -82,8 +94,17 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       }),
       tailwindcss(),
       mdeServerPlugin(),
+      {
+        // Theme pre-paint: applies the stored (or OS) theme before first paint.
+        name: 'mde-theme-pre-paint',
+        transformIndexHtml: () => [
+          { tag: 'script', children: themePrePaintScript(THEME_STORAGE_KEY, 'class'), injectTo: 'head-prepend' },
+        ],
+      },
     ],
     resolve: {
+      // The linked @abmex/ui kit carries its own react copy; two Reacts = null dispatcher.
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime'],
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
@@ -104,6 +125,11 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
           target: dbSidecarOrigin ?? 'http://127.0.0.1:1',
           changeOrigin: true,
           rewrite: (p: string) => p.replace(/^\/api\/db/, ''),
+        },
+        '/api/modules': {
+          target: env.MDE_MODULES_PROXY_ORIGIN ?? 'http://127.0.0.1:1',
+          changeOrigin: true,
+          rewrite: (p: string) => p.replace(/^\/api\/modules/, ''),
         },
       },
     },

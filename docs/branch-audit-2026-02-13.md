@@ -321,3 +321,7 @@ This branch has valuable work but also serious problems. Recommended path:
 | 3 | **Cherry-pick validation logic** | `feat/persist-user-state` | Low | None |
 | 4 | **Rebase + clean + merge** | `feat/handle-frontmatter` | Medium | Merge conflicts in EditorWithProview |
 | 5 | **Harvest + clean branch** | `feat/use-design-system` | Medium-High | Must avoid binary bloat + fix submodule |
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/working-tree-rewrite-hazards-stash-tracked-symlinks-and-recovery]] (branch audit addendum). Local content above is unchanged._

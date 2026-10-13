@@ -32,7 +32,7 @@ export async function ensureAdagioSidecar({
   }
   if (!origin) throw new Error('MDE_DB_PROXY_ORIGIN must be configured')
 
-  await runCommand('docker', 'compose', 'up', '--detach', '--wait', 'db-sidecar')
+  await runCommand('docker', 'compose', 'up', '--detach', '--wait', 'db-sidecar', 'module-sidecar')
   await health(origin)
 }
 

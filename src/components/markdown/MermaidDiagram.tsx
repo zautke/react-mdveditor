@@ -3,18 +3,19 @@ import mermaid from 'mermaid'
 import { AlertCircle } from 'lucide-react'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { MediaAssetFrame } from './media/MediaAssetFrame'
+import { useResolvedTheme } from '@/lib/theme'
 
 interface MermaidDiagramProps {
     chart: string
 }
 
-// Initialize mermaid with default settings
-mermaid.initialize({
+// Mermaid's theme is global; it is re-initialised before each render so the
+// diagram follows the app's light/dark theme.
+const MERMAID_BASE = {
     startOnLoad: false,
-    theme: 'default',
     securityLevel: 'loose',
     fontFamily: 'system-ui, -apple-system, sans-serif',
-})
+} as const
 
 function MermaidDiagram({ chart }: MermaidDiagramProps) {
     const [error, setError] = useState<string | null>(null)
@@ -23,6 +24,7 @@ function MermaidDiagram({ chart }: MermaidDiagramProps) {
     const figureId = useId()
     const titleId = `${figureId}-title`
     const descId = `${figureId}-desc`
+    const theme = useResolvedTheme()
 
     // Extract diagram type from first line, skipping any YAML frontmatter
     const chartBody = (() => {
@@ -48,6 +50,7 @@ function MermaidDiagram({ chart }: MermaidDiagramProps) {
             setError(null)
 
             try {
+                mermaid.initialize({ ...MERMAID_BASE, theme: theme === 'dark' ? 'dark' : 'default' })
                 await mermaid.parse(chart)
                 const id = `mermaid-${renderIdRef.current++}-${Date.now()}`
                 const { svg: renderedSvg } = await mermaid.render(id, chart)
@@ -62,7 +65,7 @@ function MermaidDiagram({ chart }: MermaidDiagramProps) {
 
         renderDiagram()
         return () => { cancelled = true }
-    }, [chart])
+    }, [chart, theme])
 
     if (error) {
         return (

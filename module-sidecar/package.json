@@ -1,0 +1,22 @@
+{
+  "name": "@mdeditor/module-sidecar",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Resolves npm imports for the React preview with Node's module resolution, installs on miss, and serves CommonJS bundles with React left external",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.ts",
+    "dev": "node --watch server.ts",
+    "test": "node --test modules.test.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}

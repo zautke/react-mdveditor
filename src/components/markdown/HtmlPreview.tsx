@@ -69,9 +69,9 @@ function HtmlPreview({ content }: RendererProps) {
         style={{
           position: 'relative',
           minHeight: `${MIN_HEIGHT}px`,
-          border: '1px solid #e2e8f0',
+          border: '1px solid var(--border)',
           borderRadius: '8px',
-          backgroundColor: '#f8fafc',
+          backgroundColor: 'var(--muted)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -83,12 +83,12 @@ function HtmlPreview({ content }: RendererProps) {
             position: 'absolute',
             top: '0.5rem',
             right: '0.5rem',
-            fontSize: '0.65rem',
+            fontSize: '0.75rem',
             fontWeight: 600,
             textTransform: 'uppercase',
             letterSpacing: '0.05em',
-            color: '#64748b',
-            backgroundColor: '#e2e8f0',
+            color: 'var(--muted-foreground)',
+            backgroundColor: 'var(--secondary)',
             padding: '0.15rem 0.5rem',
             borderRadius: '4px',
             lineHeight: 1.4,
@@ -98,9 +98,8 @@ function HtmlPreview({ content }: RendererProps) {
         </span>
         <p
           style={{
-            color: '#94a3b8',
-            fontFamily: 'system-ui, sans-serif',
-            fontSize: '0.9rem',
+            color: 'var(--muted-foreground)',
+            fontSize: '0.875rem',
             fontStyle: 'italic',
           }}
         >
@@ -115,7 +114,7 @@ function HtmlPreview({ content }: RendererProps) {
       style={{
         position: 'relative',
         minHeight: `${MIN_HEIGHT}px`,
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--border)',
         borderRadius: '8px',
         overflow: 'hidden',
         backgroundColor: '#ffffff',
@@ -127,11 +126,11 @@ function HtmlPreview({ content }: RendererProps) {
           position: 'absolute',
           top: '0.5rem',
           right: '0.5rem',
-          fontSize: '0.65rem',
+          fontSize: '0.75rem',
           fontWeight: 600,
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
-          color: '#64748b',
+          color: 'var(--muted-foreground)',
           backgroundColor: 'rgba(226, 232, 240, 0.9)',
           padding: '0.15rem 0.5rem',
           borderRadius: '4px',

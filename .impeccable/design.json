@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-01T00:00:00Z",
+  "title": "Design System: docdex",
+  "extensions": {
+    "colorMeta": {
+      "fired-terracotta": { "role": "primary", "displayName": "Fired Terracotta", "canonical": "oklch(0.58 0.185 32)", "dark": "oklch(0.65 0.18 33)", "tonalRamp": ["oklch(0.15 0.06 32)", "oklch(0.26 0.10 32)", "oklch(0.38 0.15 32)", "oklch(0.50 0.185 32)", "oklch(0.58 0.185 32)", "oklch(0.70 0.14 32)", "oklch(0.84 0.08 32)", "oklch(0.95 0.03 32)"] },
+      "terracotta-deep": { "role": "primary", "displayName": "Terracotta Deep", "canonical": "oklch(0.52 0.195 30)", "dark": "oklch(0.70 0.19 35)", "tonalRamp": ["oklch(0.15 0.06 30)", "oklch(0.25 0.10 30)", "oklch(0.36 0.15 30)", "oklch(0.46 0.19 30)", "oklch(0.52 0.195 30)", "oklch(0.66 0.15 30)", "oklch(0.82 0.08 30)", "oklch(0.95 0.03 30)"] },
+      "terracotta-muted": { "role": "primary", "displayName": "Terracotta Muted", "canonical": "oklch(0.72 0.08 38)", "dark": "oklch(0.45 0.08 35)", "tonalRamp": ["oklch(0.15 0.03 38)", "oklch(0.26 0.05 38)", "oklch(0.38 0.07 38)", "oklch(0.50 0.08 38)", "oklch(0.62 0.08 38)", "oklch(0.72 0.08 38)", "oklch(0.85 0.05 38)", "oklch(0.95 0.02 38)"] },
+      "terracotta-wash": { "role": "primary", "displayName": "Terracotta Wash", "canonical": "oklch(0.96 0.03 35)", "dark": "oklch(0.25 0.04 35)", "tonalRamp": ["oklch(0.15 0.03 35)", "oklch(0.25 0.04 35)", "oklch(0.38 0.04 35)", "oklch(0.50 0.04 35)", "oklch(0.64 0.04 35)", "oklch(0.78 0.035 35)", "oklch(0.88 0.03 35)", "oklch(0.96 0.03 35)"] },
+      "warm-paper": { "role": "neutral", "displayName": "Warm Paper", "canonical": "oklch(0.99 0.005 85)", "dark": "oklch(0.14 0.008 55)", "tonalRamp": ["oklch(0.14 0.008 85)", "oklch(0.26 0.008 85)", "oklch(0.38 0.008 85)", "oklch(0.50 0.008 85)", "oklch(0.64 0.007 85)", "oklch(0.78 0.006 85)", "oklch(0.90 0.005 85)", "oklch(0.99 0.005 85)"] },
+      "porcelain": { "role": "neutral", "displayName": "Porcelain", "canonical": "oklch(1 0 0)", "dark": "oklch(0.18 0.01 55)", "tonalRamp": ["oklch(0.15 0 0)", "oklch(0.27 0 0)", "oklch(0.39 0 0)", "oklch(0.51 0 0)", "oklch(0.64 0 0)", "oklch(0.78 0 0)", "oklch(0.91 0 0)", "oklch(1 0 0)"] },
+      "linen": { "role": "neutral", "displayName": "Linen", "canonical": "oklch(0.965 0.01 80)", "dark": "oklch(0.26 0.012 55)", "tonalRamp": ["oklch(0.15 0.01 80)", "oklch(0.26 0.01 80)", "oklch(0.38 0.01 80)", "oklch(0.50 0.01 80)", "oklch(0.64 0.01 80)", "oklch(0.78 0.01 80)", "oklch(0.90 0.01 80)", "oklch(0.965 0.01 80)"] },
+      "parchment": { "role": "neutral", "displayName": "Parchment", "canonical": "oklch(0.955 0.012 75)", "dark": "oklch(0.22 0.01 55)", "tonalRamp": ["oklch(0.15 0.012 75)", "oklch(0.26 0.012 75)", "oklch(0.38 0.012 75)", "oklch(0.50 0.012 75)", "oklch(0.64 0.012 75)", "oklch(0.78 0.012 75)", "oklch(0.88 0.012 75)", "oklch(0.955 0.012 75)"] },
+      "charred-umber": { "role": "neutral", "displayName": "Charred Umber", "canonical": "oklch(0.18 0.015 55)", "dark": "oklch(0.95 0.008 75)", "tonalRamp": ["oklch(0.18 0.015 55)", "oklch(0.26 0.015 55)", "oklch(0.38 0.015 55)", "oklch(0.50 0.015 55)", "oklch(0.64 0.015 55)", "oklch(0.78 0.012 55)", "oklch(0.90 0.01 55)", "oklch(0.96 0.008 55)"] },
+      "umber-soft": { "role": "neutral", "displayName": "Umber Soft", "canonical": "oklch(0.48 0.015 65)", "dark": "oklch(0.65 0.01 65)", "tonalRamp": ["oklch(0.15 0.015 65)", "oklch(0.26 0.015 65)", "oklch(0.38 0.015 65)", "oklch(0.48 0.015 65)", "oklch(0.60 0.015 65)", "oklch(0.74 0.012 65)", "oklch(0.86 0.01 65)", "oklch(0.95 0.008 65)"] },
+      "fog": { "role": "neutral", "displayName": "Fog", "canonical": "oklch(0.90 0.01 75)", "dark": "oklch(0.28 0.012 55)", "tonalRamp": ["oklch(0.15 0.01 75)", "oklch(0.28 0.01 75)", "oklch(0.40 0.01 75)", "oklch(0.52 0.01 75)", "oklch(0.64 0.01 75)", "oklch(0.78 0.01 75)", "oklch(0.90 0.01 75)", "oklch(0.96 0.008 75)"] },
+      "glaze-green": { "role": "tertiary", "displayName": "Glaze Green", "canonical": "oklch(0.65 0.18 155)", "dark": "oklch(0.70 0.18 155)", "tonalRamp": ["oklch(0.15 0.05 155)", "oklch(0.27 0.09 155)", "oklch(0.40 0.13 155)", "oklch(0.52 0.16 155)", "oklch(0.65 0.18 155)", "oklch(0.76 0.14 155)", "oklch(0.87 0.08 155)", "oklch(0.95 0.03 155)"] },
+      "amber-glaze": { "role": "tertiary", "displayName": "Amber Glaze", "canonical": "oklch(0.75 0.16 70)", "dark": "oklch(0.78 0.16 75)", "tonalRamp": ["oklch(0.15 0.04 70)", "oklch(0.27 0.07 70)", "oklch(0.40 0.11 70)", "oklch(0.55 0.14 70)", "oklch(0.65 0.16 70)", "oklch(0.75 0.16 70)", "oklch(0.87 0.09 70)", "oklch(0.95 0.03 70)"] },
+      "slip-blue": { "role": "tertiary", "displayName": "Slip Blue", "canonical": "oklch(0.70 0.12 230)", "dark": "oklch(0.72 0.12 230)", "tonalRamp": ["oklch(0.15 0.04 230)", "oklch(0.27 0.07 230)", "oklch(0.40 0.10 230)", "oklch(0.52 0.12 230)", "oklch(0.62 0.12 230)", "oklch(0.70 0.12 230)", "oklch(0.85 0.07 230)", "oklch(0.95 0.03 230)"] },
+      "ruby-glaze": { "role": "secondary", "displayName": "Ruby Glaze", "canonical": "oklch(0.55 0.22 25)", "dark": "oklch(0.62 0.20 25)", "tonalRamp": ["oklch(0.15 0.07 25)", "oklch(0.26 0.12 25)", "oklch(0.38 0.17 25)", "oklch(0.48 0.21 25)", "oklch(0.55 0.22 25)", "oklch(0.68 0.16 25)", "oklch(0.84 0.08 25)", "oklch(0.95 0.03 25)"] }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Drop-zone and empty-state titles. Rare." },
+      "title": { "displayName": "Title", "purpose": "Pane heading, dialog title." },
+      "body": { "displayName": "Body", "purpose": "Tabs, buttons, menu items, settings labels (500); descriptions and banners (400)." },
+      "label": { "displayName": "Label", "purpose": "Uppercase fieldset legends; tooltip text at this size in sentence case." },
+      "code": { "displayName": "Code", "purpose": "Inline code on Parchment; blocks on the dark One Dark surface." }
+    },
+    "shadows": [
+      { "name": "tab-rest", "value": "0 1px 2px color-mix(in oklab, black 10%, transparent)", "purpose": "Active capsule tab and tab list well." },
+      { "name": "tab-drag", "value": "0 14px 34px color-mix(in oklab, black 20%, transparent)", "purpose": "Tab while being sorted." },
+      { "name": "elevated", "value": "0 25px 80px color-mix(in oklab, black 15%, transparent)", "purpose": "Dropdown menus and the media modal." },
+      { "name": "md", "value": "0 4px 6px -1px oklch(0 0 0 / 0.08), 0 2px 4px -2px oklch(0 0 0 / 0.06)", "purpose": "Glass action panel over media." },
+      { "name": "lg", "value": "0 10px 15px -3px oklch(0 0 0 / 0.08), 0 4px 6px -4px oklch(0 0 0 / 0.06)", "purpose": "Diagram zoom controls." },
+      { "name": "xl", "value": "0 20px 25px -5px oklch(0 0 0 / 0.08), 0 8px 10px -6px oklch(0 0 0 / 0.06)", "purpose": "Settings dialog, drop-zone card." }
+    ],
+    "motion": [
+      { "name": "tab-standard", "value": "180ms cubic-bezier(0.2, 0.8, 0.2, 1)", "purpose": "Tab background/border/color/transform transitions." },
+      { "name": "tab-reduced", "value": "90ms linear", "purpose": "data-motion=reduced; prefers-reduced-motion collapses to 0ms." },
+      { "name": "duration-fast", "value": "150ms", "purpose": "Action panel reveal, menu fade." },
+      { "name": "ease-out", "value": "cubic-bezier(0, 0, 0.2, 1)", "purpose": "Default ease for reveals." },
+      { "name": "media-morph", "value": "400ms cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Shared-layout morph from inline frame to modal." },
+      { "name": "copy-spring", "value": "spring(stiffness 500, damping 30)", "purpose": "Copy glyph to check/x morph." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action on a surface.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--primary, oklch(0.58 0.185 32)); color: var(--primary-foreground, oklch(0.98 0.01 35)); font: 500 0.875rem/1 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; box-shadow: 0 2px 4px 0 oklch(0 0 0 / 0.08), 0 1px 2px -1px oklch(0 0 0 / 0.08); cursor: pointer; transition: background 150ms cubic-bezier(0,0,0.2,1); } .ds-btn-primary:hover { background: color-mix(in oklab, var(--primary, oklch(0.58 0.185 32)) 90%, transparent); } .ds-btn-primary:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.58 0.185 32)); } .ds-btn-primary:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Toolbar and secondary actions; hover washes terracotta.",
+      "html": "<button class=\"ds-btn-outline\">Download</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 8px 16px; border: 1px solid var(--input, oklch(0.90 0.01 75)); border-radius: 8px; background: var(--background, oklch(0.99 0.005 85)); color: var(--foreground, oklch(0.18 0.015 55)); font: 500 0.875rem/1 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; box-shadow: 0 1px 3px 0 oklch(0 0 0 / 0.08), 0 1px 2px -1px oklch(0 0 0 / 0.08); cursor: pointer; transition: background 150ms, color 150ms; } .ds-btn-outline:hover { background: var(--accent, oklch(0.96 0.03 35)); color: var(--accent-foreground, oklch(0.52 0.18 32)); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.58 0.185 32)); }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "24px tool button with 16px glyph; toolbar surface variant.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Download file\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><polyline points=\"7 10 12 15 17 10\"/><line x1=\"12\" y1=\"15\" x2=\"12\" y2=\"3\"/></svg></button>",
+      "css": ".ds-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid var(--input, oklch(0.90 0.01 75)); border-radius: 8px; background: var(--background, oklch(0.99 0.005 85)); color: var(--muted-foreground, oklch(0.48 0.015 65)); cursor: pointer; transition: background 150ms, color 150ms; } .ds-icon-btn:hover { background: var(--accent, oklch(0.96 0.03 35)); color: var(--accent-foreground, oklch(0.52 0.18 32)); } .ds-icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--ring, oklch(0.58 0.185 32)); }"
+    },
+    {
+      "name": "Capsule Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-trigger",
+      "description": "Shipping tab variant: pill list well, active tab squares its bottom edge to meet content, terracotta top stripe.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab\" role=\"tab\" aria-selected=\"true\" data-state=\"active\">README.md</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">flow.mmd</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\">data.json</button><button class=\"ds-tab-new\" aria-label=\"New tab\">+</button></div>",
+      "css": ".ds-tabs { display: inline-flex; align-items: stretch; gap: 6px; height: 28px; padding: 0 4px; border: 1px solid color-mix(in oklab, var(--border, oklch(0.90 0.01 75)) 82%, var(--foreground, oklch(0.18 0.015 55))); border-radius: 9999px; background: color-mix(in oklab, var(--background, oklch(0.99 0.005 85)) 72%, var(--border, oklch(0.90 0.01 75))); box-shadow: 0 1px 2px color-mix(in oklab, black 8%, transparent); } .ds-tab { position: relative; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--border, oklch(0.90 0.01 75)) 72%, transparent); border-radius: 9999px; background: transparent; color: var(--muted-foreground, oklch(0.48 0.015 65)); font: 500 0.875rem/1 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background 180ms cubic-bezier(0.2,0.8,0.2,1), color 180ms cubic-bezier(0.2,0.8,0.2,1), border-color 180ms cubic-bezier(0.2,0.8,0.2,1); } .ds-tab:hover { background: color-mix(in oklab, var(--background, oklch(0.99 0.005 85)) 78%, var(--border, oklch(0.90 0.01 75))); border-color: color-mix(in oklab, var(--foreground, oklch(0.18 0.015 55)) 18%, var(--border, oklch(0.90 0.01 75))); } .ds-tab[data-state=active] { background: var(--background, oklch(0.99 0.005 85)); color: var(--foreground, oklch(0.18 0.015 55)); border-color: color-mix(in oklab, var(--foreground, oklch(0.18 0.015 55)) 20%, var(--border, oklch(0.90 0.01 75))); border-radius: 9999px 9999px 0 0; box-shadow: inset 0 2px 0 var(--primary, oklch(0.58 0.185 32)), 0 1px 2px color-mix(in oklab, black 10%, transparent); z-index: 1; } .ds-tab:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, oklch(0.99 0.005 85)), 0 0 0 4px var(--ring, oklch(0.58 0.185 32)); } .ds-tab-new { align-self: center; width: 24px; height: 24px; border: 0; border-radius: 9999px; background: transparent; color: var(--muted-foreground, oklch(0.48 0.015 65)); font-size: 1rem; cursor: pointer; } .ds-tab-new:hover { background: color-mix(in oklab, var(--background, oklch(0.99 0.005 85)) 78%, var(--border, oklch(0.90 0.01 75))); color: var(--foreground, oklch(0.18 0.015 55)); }"
+    },
+    {
+      "name": "Tooltip",
+      "kind": "custom",
+      "refersTo": "tooltip",
+      "description": "Terracotta pill label under toolbar buttons.",
+      "html": "<span class=\"ds-tooltip\" role=\"tooltip\">Upload file</span>",
+      "css": ".ds-tooltip { display: inline-block; padding: 6px 12px; border-radius: 8px; background: var(--primary, oklch(0.58 0.185 32)); color: var(--primary-foreground, oklch(0.98 0.01 35)); font: 400 0.75rem/1.25 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; }"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "refersTo": "switch-on",
+      "description": "Settings toggle; checked fills terracotta.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" data-state=\"checked\"><span class=\"ds-switch-thumb\"></span></button> <button class=\"ds-switch\" role=\"switch\" aria-checked=\"false\" data-state=\"unchecked\"><span class=\"ds-switch-thumb\"></span></button>",
+      "css": ".ds-switch { position: relative; display: inline-flex; align-items: center; width: 36px; height: 20px; padding: 0; border: 2px solid transparent; border-radius: 9999px; background: color-mix(in oklab, var(--muted-foreground, oklch(0.48 0.015 65)) 25%, transparent); cursor: pointer; transition: background 150ms; } .ds-switch[data-state=checked] { background: var(--primary, oklch(0.58 0.185 32)); } .ds-switch-thumb { display: block; width: 16px; height: 16px; border-radius: 9999px; background: var(--background, oklch(0.99 0.005 85)); box-shadow: 0 1px 3px 0 oklch(0 0 0 / 0.08); transition: transform 150ms; } .ds-switch[data-state=checked] .ds-switch-thumb { transform: translateX(16px); } .ds-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background, oklch(0.99 0.005 85)), 0 0 0 4px var(--ring, oklch(0.58 0.185 32)); }"
+    },
+    {
+      "name": "Media Action Panel",
+      "kind": "custom",
+      "refersTo": "icon-button",
+      "description": "Frosted dark glass control cluster that floats over rendered media.",
+      "html": "<div class=\"ds-media-panel\"><button class=\"ds-glass-btn\" aria-label=\"Copy image\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" ry=\"2\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1.5\"/><polyline points=\"21 15 16 10 5 21\"/></svg></button><button class=\"ds-glass-btn\" aria-label=\"Copy source\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"16 18 22 12 16 6\"/><polyline points=\"8 6 2 12 8 18\"/></svg></button><button class=\"ds-glass-btn\" aria-label=\"Zoom media\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"15 3 21 3 21 9\"/><polyline points=\"9 21 3 21 3 15\"/><line x1=\"21\" y1=\"3\" x2=\"14\" y2=\"10\"/><line x1=\"3\" y1=\"21\" x2=\"10\" y2=\"14\"/></svg></button></div>",
+      "css": ".ds-media-panel { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid color-mix(in oklab, var(--border, oklch(0.90 0.01 75)) 48%, transparent); border-radius: 14px; background: color-mix(in oklab, var(--background, oklch(0.99 0.005 85)) 72%, black 28%); backdrop-filter: blur(12px); box-shadow: 0 4px 6px -1px oklch(0 0 0 / 0.08), 0 2px 4px -2px oklch(0 0 0 / 0.06); } .ds-glass-btn { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: oklch(0.98 0.005 85 / 0.7); cursor: pointer; transition: background 150ms, color 150ms; } .ds-glass-btn:hover, .ds-glass-btn:focus-visible { outline: none; background: oklch(0.98 0.005 85 / 0.08); color: oklch(0.98 0.005 85); }"
+    },
+    {
+      "name": "Status Banner",
+      "kind": "chip",
+      "refersTo": "body",
+      "description": "Persistence degraded banner; amber glaze offline, ruby glaze buffer-full.",
+      "html": "<div class=\"ds-banner\" role=\"status\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3\"/><line x1=\"1\" y1=\"1\" x2=\"23\" y2=\"23\"/></svg><span>Storage offline — changes are saved locally and will sync automatically.</span></div>",
+      "css": ".ds-banner { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 16px; border-bottom: 1px solid color-mix(in oklab, var(--warning, oklch(0.75 0.16 70)) 30%, transparent); background: color-mix(in oklab, var(--warning, oklch(0.75 0.16 70)) 10%, transparent); color: var(--warning-foreground, oklch(0.22 0.03 70)); font: 500 0.75rem/1.25 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; }"
+    },
+    {
+      "name": "Dialog",
+      "kind": "card",
+      "refersTo": "dialog",
+      "description": "Settings dialog shell: paper sheet, fog hairline, xl shadow.",
+      "html": "<div class=\"ds-dialog\" role=\"dialog\" aria-labelledby=\"ds-dlg-t\"><div class=\"ds-dialog-head\"><h2 id=\"ds-dlg-t\">Settings</h2><button class=\"ds-dialog-x\" aria-label=\"Close\">×</button></div><p class=\"ds-dialog-legend\">URL Documents</p><div class=\"ds-dialog-row\"><div><div class=\"ds-dialog-label\">Auto-fetch dropped URLs</div><div class=\"ds-dialog-desc\">Skip the confirmation dialog when a URL is dropped.</div></div></div></div>",
+      "css": ".ds-dialog { width: 100%; max-width: 448px; padding: 24px; border: 1px solid var(--border, oklch(0.90 0.01 75)); border-radius: 10px; background: var(--background, oklch(0.99 0.005 85)); color: var(--foreground, oklch(0.18 0.015 55)); box-shadow: 0 20px 25px -5px oklch(0 0 0 / 0.08), 0 8px 10px -6px oklch(0 0 0 / 0.06); font-family: 'Rethink Sans', ui-sans-serif, system-ui, sans-serif; } .ds-dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; } .ds-dialog-head h2 { margin: 0; font-size: 1.125rem; font-weight: 600; line-height: 1.375; } .ds-dialog-x { border: 0; background: transparent; color: var(--muted-foreground, oklch(0.48 0.015 65)); font-size: 1.25rem; line-height: 1; padding: 4px; border-radius: 6px; cursor: pointer; } .ds-dialog-x:hover { color: var(--foreground, oklch(0.18 0.015 55)); } .ds-dialog-legend { margin: 0 0 4px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted-foreground, oklch(0.48 0.015 65)); } .ds-dialog-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border, oklch(0.90 0.01 75)); } .ds-dialog-label { font-size: 0.875rem; font-weight: 500; } .ds-dialog-desc { margin-top: 2px; font-size: 0.75rem; line-height: 1.6; color: var(--muted-foreground, oklch(0.48 0.015 65)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Kiln Workbench",
+    "overview": "docdex is a workbench, not a gallery. Every surface the tool owns is warm paper (cream, linen, parchment) and every piece of chrome sits flat on it. One fired clay accent, terracotta, marks heat: the active tab, the focus ring, the primary action, the tooltip. Everything else is umber ink on paper. The document in the preview pane is the only thing allowed to be loud; the tool recedes under it.\n\nThe feel is warm and tactile. Tabs are capsules you can grab and drag; hovers lift by a tone, not a shadow; a successful copy morphs the glyph into a check. Density is tool-grade: 24px icon buttons, 28–32px tab controls, 6px toolbar padding, tabular numerals in the zoom readout. Over rendered media the chrome changes material once, to frosted dark glass, so controls float above a diagram without competing with it.\n\nAll color is OKLCH. Light and dark are two values of the same token; dark mode is a brighter, higher-chroma terracotta on warm near-black, never a grey theme.",
+    "keyCharacteristics": [
+      "Warm paper neutrals; terracotta as the single heat source",
+      "Flat at rest, lifted on state (hover, active, drag, menu, modal)",
+      "Capsule tab system with drag-reorder and per-document-type accent",
+      "Frosted glass action panels over media only",
+      "Compact, tool-grade density; content pane carries the visual weight",
+      "OKLCH tokens through a shadcn-shaped semantic layer, light + dark"
+    ],
+    "rules": [
+      { "name": "The One Heat Source Rule", "body": "Terracotta appears only as state or primary action: active indicator, focus ring, one primary button, tooltip. It never fills a resting surface larger than a button.", "section": "colors" },
+      { "name": "The Tonal Step Rule", "body": "Hover and active surfaces are color-mix() steps of the neighbouring surface toward Fog or Charred Umber (see the --tab-* contract), not new colors. A hover must stay within one perceptual step of rest.", "section": "colors" },
+      { "name": "The Glaze Rule", "body": "Status meaning uses --success, --warning, --info, --destructive. Raw palette utilities (amber-500, emerald-400, green-500, gray-*) are not status colors.", "section": "colors" },
+      { "name": "The Tabular Readout Rule", "body": "Any live number (zoom %, counts) sets font-variant-numeric: tabular-nums.", "section": "typography" },
+      { "name": "The One Family Rule", "body": "No second display face. Emphasis is weight 600/700 or Terracotta Deep text, never a new font.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Surfaces are flat at rest. A shadow means the element is active, lifted, floating, or modal.", "section": "elevation" },
+      { "name": "The Glass Over Media Rule", "body": "Frosted dark glass is used only for controls layered on rendered media (action panel, zoom controls, modal viewport). It is never a general card or toolbar material.", "section": "elevation" },
+      { "name": "The Concentric Rule", "body": "Nested radii step down: modal 16 → frame 14 → panel (--radius + 4px = 14) → button 8.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do derive every new surface tone with color-mix() from --background, --border, --foreground (The Tonal Step Rule) and write it as a token.",
+      "Do use the semantic status tokens (--success, --warning, --info, --destructive) for meaning; add Alert variants from them rather than new colors.",
+      "Do keep Terracotta to state and primary action (The One Heat Source Rule).",
+      "Do route tab visuals through the --tab-* skin contract and honor data-motion, prefers-reduced-motion, forced-colors.",
+      "Do use 24px .app-icon-button for icon actions; 16px glyph; focus-visible ring in --ring.",
+      "Do switch to frosted dark glass only when controls sit over rendered media.",
+      "Do author motion with Motion (motion/react) and Radix primitives."
+    ],
+    "donts": [
+      "Don't add hex literals or --mexican-* tokens. The legacy .mexican-* block (src/styles/index.css:1175–1318) is an anti-reference, not a pattern; OKLCH terracotta tokens are canonical.",
+      "Don't use raw Tailwind palette utilities (amber-*, emerald-*, green-*, gray-*, white/30 rings) for status or chrome.",
+      "Don't add lucide-react icons in new work. User decision (2026-10-01): react-feather is the icon library; existing lucide imports migrate over time. Keep 16px glyphs.",
+      "Don't put shadows on resting surfaces or make glass a general material.",
+      "Don't reintroduce GSAP or @panzoom/panzoom for any motion or zoom (rewound 2026-04; see docs/continuity/REMEMBER.md).",
+      "Don't use focus: for rings; use focus-visible: so mouse clicks do not flash a ring.",
+      "Don't remove ARIA structure: role=tablist, role=toolbar, aria-expanded, role=status live regions."
+    ]
+  }
+}

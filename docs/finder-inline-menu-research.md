@@ -99,3 +99,7 @@ the existing Services-submenu Quick Action with a true first-level item.
 - DTS forums: 756711 (pluginkit enable, FB15249290), 776087 (App Groups need Team ID),
   717098 (sandbox + root URL access), 806607 (MDM block red herring)
 - Objective-See "Finder Syncs"; theevilbit beyond_0026; Eclectic Light (pluginkit, 2025-04-16)
+
+---
+
+_2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/tools/mac-os-finder-sync-inline-finder-context-menu-items]]. Local content above is unchanged._

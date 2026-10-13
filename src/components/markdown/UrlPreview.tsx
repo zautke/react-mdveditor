@@ -251,7 +251,7 @@ function UrlPreview({ content, documentId }: RendererProps) {
       <div className="flex items-center justify-between px-4 py-1.5 bg-muted/20">
         <div className="flex min-w-0 items-center gap-4">
           <span
-            className="text-[0.65rem] font-semibold uppercase tracking-wider"
+            className="text-xs font-semibold uppercase tracking-wider"
             style={{ color: ACCENT }}
           >
             Web Article
