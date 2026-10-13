@@ -28,7 +28,9 @@ test('db and module sidecars publish on the configured bind address, loopback by
   // The browser reaches both through the frontend proxy. db-sidecar has no
   // auth, so publishing it on every interface exposed document writes to the LAN.
   for (const port of ['MDE_DB_SIDECAR_PORT', 'MDE_MODULE_SIDECAR_PORT']) {
-    assert.ok(compose.includes('- "${MDE_SIDECAR_BIND_ADDR}:${' + port + '}:'), port)
+    // The in-file default keeps loopback when an older .env lacks the key:
+    // Compose would otherwise publish on an empty host address = all interfaces.
+    assert.ok(compose.includes('- "${MDE_SIDECAR_BIND_ADDR:-127.0.0.1}:${' + port + '}:'), port)
   }
   assert.doesNotMatch(compose, /"0\.0\.0\.0:/)
   assert.match(envExample, /^MDE_SIDECAR_BIND_ADDR=127\.0\.0\.1$/m)

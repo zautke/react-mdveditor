@@ -357,14 +357,22 @@ probe_health() {
   local dev="${scheme}://${MDE_HOST}:${MDE_DEV_PORT}"
 
   # db and module sidecars publish on MDE_SIDECAR_BIND_ADDR (loopback) on the
-  # daemon host, so probe them the way the browser reaches them: through the
-  # dev server's /api proxy, trusting the dev CA through the system store
-  # exactly as the browser does.
-  local failures=0 url
-  for url in \
-    "http://${MDE_HOST}:${MDE_URL_SIDECAR_PORT}/health" \
-    "${dev}/api/db/health" \
-    "${dev}/api/modules/health"
+  # daemon host, so their raw ports are not reachable from here. Their own
+  # container healthchecks always count; the browser path (the dev server's
+  # /api proxy, dev CA trusted through the system store) is probed only when
+  # the frontend runs, i.e. not for a sidecars-only stack.
+  local failures=0 url svc
+  for svc in db-sidecar module-sidecar; do
+    if [[ "$(compose ps --format '{{.Health}}' "$svc" 2>/dev/null)" == "healthy" ]]; then
+      ok "$svc healthy (container healthcheck)"
+    else
+      warn "$svc not healthy"
+      failures=$(( failures + 1 ))
+    fi
+  done
+  local -a urls=("http://${MDE_HOST}:${MDE_URL_SIDECAR_PORT}/health")
+  [[ "$ARG_SIDECARS_ONLY" == "yes" ]] || urls+=("${dev}/api/db/health" "${dev}/api/modules/health")
+  for url in "${urls[@]}"
   do
     if curl -fsS --max-time 8 "$url" >/dev/null 2>&1; then
       ok "$url"
