@@ -1,0 +1,141 @@
+/**
+ * module-sidecar: specifier validation, Node resolution + install-on-miss, and
+ * CommonJS bundling with peers left external.
+ *
+ * Runs under plain `node --test` with no network: packages are fixtures
+ * written into a temp cache, and `install` is a stub that writes one.
+ */
+
+import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+
+import { createModuleService, parseSpecifier } from './modules.ts'
+
+function writePackage(cacheDir, name, files) {
+  const dir = join(cacheDir, 'node_modules', name)
+  for (const [file, content] of Object.entries(files)) {
+    mkdirSync(join(dir, file, '..'), { recursive: true })
+    writeFileSync(join(dir, file), content)
+  }
+}
+
+function fakePkg(cacheDir) {
+  writePackage(cacheDir, 'fake-pkg', {
+    'package.json': JSON.stringify({ name: 'fake-pkg', version: '1.2.3', main: 'index.js' }),
+    'index.js': "const React = require('react'); exports.root = 'root'; exports.version = React.version",
+    'dist/esm/styles/theme.mjs': "export const oneDark = { color: 'dark' }\nexport default 'theme'",
+  })
+}
+
+/** Evaluates a CJS bundle the way the browser does, with a stub `require`. */
+function evaluate(code, provided) {
+  const module = { exports: {} }
+  const require = (id) => {
+    if (id in provided) return provided[id]
+    throw new Error(`unexpected require: ${id}`)
+  }
+  new Function('module', 'exports', 'require', code)(module, module.exports, require)
+  return module.exports
+}
+
+test('parseSpecifier splits package name from subpath', () => {
+  assert.deepEqual(parseSpecifier('react-syntax-highlighter/dist/esm/styles/prism'), {
+    specifier: 'react-syntax-highlighter/dist/esm/styles/prism',
+    packageName: 'react-syntax-highlighter',
+  })
+  assert.deepEqual(parseSpecifier('@scope/pkg/deep'), {
+    specifier: '@scope/pkg/deep',
+    packageName: '@scope/pkg',
+  })
+  assert.deepEqual(parseSpecifier('clsx'), { specifier: 'clsx', packageName: 'clsx' })
+})
+
+test('parseSpecifier rejects anything that is not a bare npm specifier', () => {
+  for (const bad of [
+    '', './local', '../up', '/abs', 'https://x.test/m.js', 'pkg/../escape',
+    'a b', 'pkg;rm -rf', '@scope', '@/x', 'pkg//double', '-flag',
+  ]) {
+    assert.throws(() => parseSpecifier(bad), /Invalid module specifier/, bad)
+  }
+})
+
+test('bundles a subpath with peers left external, without installing', async (t) => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'module-sidecar-'))
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }))
+  fakePkg(cacheDir)
+
+  const installs = []
+  const service = createModuleService({ cacheDir, install: async (name) => installs.push(name) })
+
+  const sub = evaluate(await service.getBundle('fake-pkg/dist/esm/styles/theme.mjs', []), {})
+  assert.equal(sub.__esModule, true, 'ESM interop flag lets default imports unwrap')
+  assert.deepEqual(sub.oneDark, { color: 'dark' })
+  assert.equal(sub.default, 'theme')
+
+  const root = evaluate(await service.getBundle('fake-pkg', ['react']), {
+    react: { version: 'host-react' },
+  })
+  assert.equal(root.root, 'root')
+  assert.equal(root.version, 'host-react', 'react comes from the caller, not the bundle')
+
+  assert.deepEqual(installs, [], 'installed packages are never reinstalled')
+})
+
+test('installs a missing package once, then bundles it', async (t) => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'module-sidecar-'))
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }))
+
+  const installs = []
+  const service = createModuleService({
+    cacheDir,
+    install: async (name) => {
+      installs.push(name)
+      fakePkg(cacheDir)
+    },
+  })
+
+  const [a, b] = await Promise.all([
+    service.getBundle('fake-pkg/dist/esm/styles/theme.mjs', []),
+    service.getBundle('fake-pkg', ['react']),
+  ])
+  assert.ok(a.includes('dark') && b.includes('root'))
+  assert.deepEqual(installs, ['fake-pkg'], 'concurrent misses share one install')
+})
+
+test('a missing subpath of an installed package is a not-found error, not a reinstall', async (t) => {
+  const cacheDir = mkdtempSync(join(tmpdir(), 'module-sidecar-'))
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }))
+  fakePkg(cacheDir)
+
+  const installs = []
+  const service = createModuleService({ cacheDir, install: async (name) => installs.push(name) })
+
+  await assert.rejects(service.getBundle('fake-pkg/nope', []), (err) => err.status === 404)
+  assert.deepEqual(installs, [])
+})
+
+test('externals match exactly: a subpath of an external peer is still bundled', async (t) => {
+  // esbuild's own `external: ['pkg']` also swallows 'pkg/sub', so bundling
+  // 'react-dom/client' with 'react-dom' external emitted only
+  // `require("react-dom/client")` — a bundle that requires itself.
+  const cacheDir = mkdtempSync(join(tmpdir(), 'module-sidecar-'))
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }))
+  fakePkg(cacheDir)
+  writePackage(cacheDir, 'fake-pkg', {
+    'client.js': "const root = require('fake-pkg'); exports.fromRoot = root.root",
+  })
+
+  const service = createModuleService({ cacheDir, install: async () => {} })
+  const client = evaluate(await service.getBundle('fake-pkg/client.js', ['fake-pkg', 'react']), {
+    'fake-pkg': { root: 'provided-root' },
+  })
+  assert.equal(client.fromRoot, 'provided-root', 'peer root stays external')
+
+  const self = evaluate(await service.getBundle('fake-pkg', ['fake-pkg', 'react']), {
+    react: { version: 'v' },
+  })
+  assert.equal(self.root, 'root', 'a specifier is never external to its own bundle')
+})

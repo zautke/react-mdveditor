@@ -8,8 +8,11 @@ services:
         condition: service_healthy
       db-sidecar:
         condition: service_healthy
+      module-sidecar:
+        condition: service_healthy
     environment:
       MDE_SIDECAR_INTERNAL_PORT: ${MDE_SIDECAR_INTERNAL_PORT}
+      MDE_MODULE_SIDECAR_INTERNAL_PORT: ${MDE_MODULE_SIDECAR_INTERNAL_PORT}
       MDE_DB_SIDECAR_INTERNAL_PORT: ${MDE_DB_SIDECAR_INTERNAL_PORT}
     healthcheck:
       test:
@@ -87,4 +90,37 @@ services:
       start_period: 5s
     ports:
       - "0.0.0.0:${MDE_DB_SIDECAR_PORT}:${MDE_DB_SIDECAR_INTERNAL_PORT}"
+    restart: unless-stopped
+
+  # Resolves React-preview npm imports with Node resolution, npm-installs on a
+  # miss, and serves CommonJS bundles with React left external (one React).
+  # The cache is a host DIRECTORY so installs survive container recreates.
+  # `target` is a literal for the same MSYS reason as db-sidecar above.
+  module-sidecar:
+    build:
+      context: ./module-sidecar
+    environment:
+      MDE_MODULE_SIDECAR_INTERNAL_PORT: ${MDE_MODULE_SIDECAR_INTERNAL_PORT}
+      MDE_MODULE_CACHE_DIR: /cache
+    volumes:
+      - type: bind
+        source: ${MDE_MODULE_CACHE_DIR}
+        target: /cache
+        bind:
+          create_host_path: true
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          const http = require('node:http')
+          const port = process.env.MDE_MODULE_SIDECAR_INTERNAL_PORT || '15290'
+          http.get('http://127.0.0.1:' + port + '/health', res => process.exit(res.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    ports:
+      - "${MDE_MODULE_SIDECAR_PORT}:${MDE_MODULE_SIDECAR_INTERNAL_PORT}"
     restart: unless-stopped

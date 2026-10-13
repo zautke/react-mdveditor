@@ -15,8 +15,12 @@ services:
         condition: service_healthy
       db-sidecar:
         condition: service_healthy
+      module-sidecar:
+        condition: service_healthy
     environment:
       MDE_APP_PORT: ${MDE_APP_PORT}
+      MDE_MODULES_PROXY_ORIGIN: http://module-sidecar:${MDE_MODULE_SIDECAR_INTERNAL_PORT}
+      VITE_MDE_MODULES_PATH: ${VITE_MDE_MODULES_PATH}
       MDE_DEV_PORT: ${MDE_DEV_PORT}
       MDE_EXTRACT_PROXY_ORIGIN: http://url-sidecar:${MDE_SIDECAR_INTERNAL_PORT}
       MDE_DB_PROXY_ORIGIN: http://db-sidecar:${MDE_DB_SIDECAR_INTERNAL_PORT}

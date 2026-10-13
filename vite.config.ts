@@ -126,6 +126,11 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
           changeOrigin: true,
           rewrite: (p: string) => p.replace(/^\/api\/db/, ''),
         },
+        '/api/modules': {
+          target: env.MDE_MODULES_PROXY_ORIGIN ?? 'http://127.0.0.1:1',
+          changeOrigin: true,
+          rewrite: (p: string) => p.replace(/^\/api\/modules/, ''),
+        },
       },
     },
     preview: {

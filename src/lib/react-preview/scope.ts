@@ -7,14 +7,17 @@
  * 1. **Direct globals** — available as bare identifiers (e.g. `useState`).
  * 2. **Import map** — enables `import { useState } from 'react'` syntax.
  *
- * To make a new package available, add it to both the import map AND
- * (optionally) the direct globals section.
+ * Runtime-provided modules are listed once, in `RUNTIME_PROVIDED_IMPORTS`;
+ * everything else is fetched from the module service on demand.
  */
 
 import * as React from 'react'
 import * as ReactJsxRuntime from 'react/jsx-runtime'
+import * as ReactDOM from 'react-dom'
+import * as ReactDOMClient from 'react-dom/client'
 import type { Scope } from 'react-runner'
-import { loadFromCdn } from './cdn'
+import { RUNTIME_PROVIDED_IMPORTS } from './import-parser'
+import { loadModule } from './modules'
 
 // ── Direct globals ──────────────────────────────────────────────────
 // These are available as bare identifiers inside user code,
@@ -41,13 +44,14 @@ const reactGlobals: Record<string, unknown> = {
 
 // ── Import map ──────────────────────────────────────────────────────
 // Enables `import X from 'pkg'` / `import { X } from 'pkg'`.
-// react-runner resolves import specifiers against this map.
+// react-runner resolves import specifiers against this map by exact key.
+// Typed by the shared list, so the two cannot drift apart.
 
-export const REACT_PREVIEW_ALLOWED_IMPORTS = ['react', 'react/jsx-runtime'] as const
-
-const importMap: Record<(typeof REACT_PREVIEW_ALLOWED_IMPORTS)[number], unknown> = {
+const importMap: Record<(typeof RUNTIME_PROVIDED_IMPORTS)[number], unknown> = {
   react: React,
   'react/jsx-runtime': ReactJsxRuntime,
+  'react-dom': ReactDOM,
+  'react-dom/client': ReactDOMClient,
 }
 
 // ── Assembled scope ─────────────────────────────────────────────────
@@ -58,11 +62,19 @@ export const defaultScope: Scope = {
 }
 
 // ── Dynamic scope builder ───────────────────────────────────────────
-// Extends the default scope with packages fetched from the CDN at runtime,
-// so user code can `import { X } from 'some-npm-package'`.
+// Extends the default scope with packages fetched from the module service,
+// so user code can `import { X } from 'some-npm-package/any/subpath'`.
 
-/** Provided by the runtime itself — never fetched from the CDN. */
-const NATIVE_PACKAGES = new Set<string>(REACT_PREVIEW_ALLOWED_IMPORTS)
+/**
+ * `require` handed to fetched bundles: their React peers resolve to the
+ * app's own instances, so hooks inside packages share the app's dispatcher.
+ */
+function hostRequire(id: string): unknown {
+  if (Object.prototype.hasOwnProperty.call(importMap, id)) {
+    return importMap[id as keyof typeof importMap]
+  }
+  throw new Error(`Module not found: '${id}'`)
+}
 
 export interface BuiltScope {
   scope: Scope
@@ -71,30 +83,29 @@ export interface BuiltScope {
 }
 
 /**
- * Builds a scope whose import map also contains the requested external
- * packages, each resolved from the CDN.
- *
- * Packages the runtime already provides are skipped. `loadFromCdn` caches
- * and de-duplicates, so repeat calls for the same package are cheap.
+ * Builds a scope whose import map also contains the requested specifiers,
+ * each keyed exactly as written in the user's code.
  *
  * A package that fails to load does not fail the whole scope — it is
  * reported in `errors` and simply stays absent from the import map, so the
  * rest of the preview still renders.
  */
-export async function buildScope(packages: string[]): Promise<BuiltScope> {
-  const toLoad = packages.filter((pkg) => !NATIVE_PACKAGES.has(pkg))
-  if (toLoad.length === 0) return { scope: defaultScope, errors: [] }
+export async function buildScope(specifiers: string[]): Promise<BuiltScope> {
+  if (specifiers.length === 0) return { scope: defaultScope, errors: [] }
 
   const externalImports: Record<string, unknown> = {}
   const errors: string[] = []
 
   const results = await Promise.allSettled(
-    toLoad.map(async (pkg) => ({ pkg, mod: await loadFromCdn(pkg) })),
+    specifiers.map(async (specifier) => ({
+      specifier,
+      mod: await loadModule(specifier, RUNTIME_PROVIDED_IMPORTS, hostRequire),
+    })),
   )
 
   for (const result of results) {
     if (result.status === 'fulfilled') {
-      externalImports[result.value.pkg] = result.value.mod
+      externalImports[result.value.specifier] = result.value.mod
     } else {
       errors.push(
         result.reason instanceof Error
