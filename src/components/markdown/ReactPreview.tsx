@@ -14,7 +14,7 @@
  * the `RendererProps` type.
  */
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useRunner } from 'react-runner'
 import type { Scope } from 'react-runner'
 import type { RendererProps } from '@/lib/document-types/types'
@@ -29,6 +29,13 @@ import {
   extractImportSpecifiers,
 } from '@/lib/react-preview/import-parser'
 import { evaluateCjs, moduleUrl } from '@/lib/react-preview/modules'
+import {
+  PREVIEW_TAILWIND_ATTR,
+  classCandidates,
+  createTailwindBuilder,
+  usesTailwind,
+} from '@/lib/react-preview/tailwind'
+import { INITIAL_HEIGHT_STATE, nextIframeHeight } from '@/lib/react-preview/iframe-height'
 import {
   getMode as getSessionMode,
   setMode as setSessionMode,
@@ -52,6 +59,9 @@ const IFRAME_RUNTIME: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['react/jsx-runtime', ['react']],
   ['sucrase', []],
 ]
+
+/** Tailwind's browser build: added to the iframe runtime when the code uses Tailwind. */
+const IFRAME_TAILWIND: readonly [string, readonly string[]] = ['@tailwindcss/browser', []]
 
 const BLOCKING_DIAGNOSTIC_CODES = new Set<PreviewDiagnosticCode>([
   'UNSUPPORTED_IMPORT',
@@ -105,7 +115,7 @@ function isFallbackEligibleError(error: string): boolean {
  * The iframe is sandboxed with an opaque origin, so module URLs are made
  * absolute here and the module service answers with open CORS.
  */
-function buildIframeDoc(code: string, externalPackages: string[] = []): string {
+function buildIframeDoc(code: string, externalPackages: string[] = [], tailwind = false): string {
   // Escape the code for embedding inside a JS template literal
   const escapedCode = code
     .replace(/\\/g, '\\\\')
@@ -114,7 +124,7 @@ function buildIframeDoc(code: string, externalPackages: string[] = []): string {
 
   const absolute = (specifier: string, external: readonly string[]) =>
     new URL(moduleUrl(specifier, external), window.location.href).href
-  const runtime = IFRAME_RUNTIME.map(([specifier, external]) => [
+  const runtime = (tailwind ? [...IFRAME_RUNTIME, IFRAME_TAILWIND] : IFRAME_RUNTIME).map(([specifier, external]) => [
     specifier,
     absolute(specifier, external),
   ])
@@ -129,7 +139,7 @@ function buildIframeDoc(code: string, externalPackages: string[] = []): string {
   <meta charset="utf-8">
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 1rem; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: ${tailwind ? '0' : '1rem'}; font-family: system-ui, -apple-system, sans-serif; }
   </style>
 </head>
 <body>
@@ -278,6 +288,51 @@ function hasBlockingDiagnostics(diagnostics: readonly PreviewDiagnostic[]): bool
  */
 const SCOPE_LOADING_PLACEHOLDER = 'export default function PreviewLoading() { return null }'
 
+const buildPreviewCss = createTailwindBuilder(
+  () => import('tailwindcss/theme.css?raw').then((m) => m.default),
+  `[${PREVIEW_TAILWIND_ATTR}]`,
+)
+
+/**
+ * Compiles the Tailwind utilities used inside `container` into one <style>,
+ * rebuilt whenever its class names change. Theme variables are scoped to the
+ * container (`[data-preview-tailwind]`), so app-wide tokens stay untouched.
+ */
+function usePreviewTailwind(container: RefObject<HTMLDivElement | null>, enabled: boolean) {
+  useEffect(() => {
+    const root = container.current
+    if (!enabled || !root) return
+
+    const style = document.createElement('style')
+    style.setAttribute(PREVIEW_TAILWIND_ATTR, '')
+    document.head.append(style)
+    let builtKey = ''
+    let latest = 0
+
+    const rebuild = () => {
+      const candidates = classCandidates(root).sort()
+      const key = candidates.join(' ')
+      if (key === builtKey) return
+      builtKey = key
+      const run = ++latest
+      buildPreviewCss(candidates)
+        .then((css) => {
+          if (run === latest) style.textContent = css
+        })
+        .catch((err: unknown) => console.warn('[react-preview] Tailwind build failed', err))
+    }
+
+    rebuild()
+    const observer = new MutationObserver(rebuild)
+    observer.observe(root, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true })
+    return () => {
+      latest = -1
+      observer.disconnect()
+      style.remove()
+    }
+  }, [container, enabled])
+}
+
 function SharedPreview({
   code,
   onErrorChange,
@@ -337,6 +392,9 @@ function SharedPreview({
   })
 
   const normalizedError = error ? String(error) : null
+  const tailwind = useMemo(() => usesTailwind(code), [code])
+  const containerRef = useRef<HTMLDivElement>(null)
+  usePreviewTailwind(containerRef, tailwind)
 
   useEffect(() => {
     onErrorChange(normalizedError)
@@ -400,11 +458,13 @@ function SharedPreview({
           {normalizedError}
         </div>
       )}
-      {element && (
-        <div style={{ minHeight: `${MIN_HEIGHT}px` }}>
-          {element}
-        </div>
-      )}
+      <div
+        ref={containerRef}
+        {...(tailwind ? { [PREVIEW_TAILWIND_ATTR]: '' } : {})}
+        style={element ? { minHeight: `${MIN_HEIGHT}px` } : undefined}
+      >
+        {element}
+      </div>
     </>
   )
 }
@@ -419,13 +479,22 @@ function IsolatedPreview({ code }: { code: string }) {
   // since it has its own module registry.
   const externalPackages = useMemo(() => extractImportSpecifiers(code), [code])
   const srcDoc = useMemo(
-    () => buildIframeDoc(code, externalPackages),
+    () => buildIframeDoc(code, externalPackages, usesTailwind(code)),
     [code, externalPackages],
   )
 
+  // Resize-loop guard: see iframe-height.ts (vh content grows with the iframe).
+  const heightState = useRef(INITIAL_HEIGHT_STATE)
+  useEffect(() => {
+    heightState.current = INITIAL_HEIGHT_STATE
+  }, [srcDoc])
+
   const handleMessage = useCallback((event: MessageEvent<unknown>) => {
+    // Only this preview's iframe: another one's deltas would scramble the guard.
+    if (event.source !== iframeRef.current?.contentWindow) return
     if (isResizeMessage(event.data)) {
-      setHeight(Math.max(event.data.height, MIN_HEIGHT))
+      heightState.current = nextIframeHeight(heightState.current, event.data.height)
+      setHeight(Math.max(heightState.current.applied, MIN_HEIGHT))
     }
   }, [])
 

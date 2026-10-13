@@ -13,7 +13,7 @@
     "build": "vite build --mode production",
     "preview": "vite preview",
     "test": "pnpm test:persistence && pnpm test:sidecar && pnpm test:preview",
-    "test:preview": "node --test --experimental-strip-types src/lib/react-preview/import-parser.test.mjs src/lib/react-preview/modules.test.mjs module-sidecar/modules.test.mjs module-sidecar/server.test.mjs",
+    "test:preview": "node --test --experimental-strip-types src/lib/react-preview/import-parser.test.mjs src/lib/react-preview/modules.test.mjs module-sidecar/modules.test.mjs module-sidecar/server.test.mjs src/lib/react-preview/tailwind.test.mjs src/lib/react-preview/iframe-height.test.mjs",
     "test:persistence": "node --test --experimental-strip-types db-sidecar/db-schema.test.mjs db-sidecar/state-http.test.mjs db-sidecar/durability.test.mjs src/lib/storage.test.mjs",
     "test:sidecar": "node --test --experimental-strip-types db-sidecar/server.test.mjs scripts/sidecar-health.test.mjs scripts/adagio-dev.test.mjs scripts/docker-dev.test.mjs scripts/migrate-adagio-db.test.mjs",
     "typecheck": "tsc -b",
