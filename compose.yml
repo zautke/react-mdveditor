@@ -92,9 +92,11 @@ services:
       - "${MDE_SIDECAR_BIND_ADDR}:${MDE_DB_SIDECAR_PORT}:${MDE_DB_SIDECAR_INTERNAL_PORT}"
     restart: unless-stopped
 
-  # Resolves React-preview npm imports with Node resolution, npm-installs on a
-  # miss, and serves CommonJS bundles with React left external (one React).
-  # The cache is a host DIRECTORY so installs survive container recreates.
+  # Resolves React-preview npm imports with Node resolution, pnpm-installs
+  # misses (batched), and serves CommonJS bundles with React left external.
+  # The cache is a NAMED VOLUME, not a host bind mount: on Docker Desktop for
+  # Windows a bind mount made many-file installs 6-8x slower (date-fns +
+  # lucide-react: 39.8 s vs 3.0 s). The volume survives container recreates.
   # `target` is a literal for the same MSYS reason as db-sidecar above.
   module-sidecar:
     build:
@@ -103,11 +105,9 @@ services:
       MDE_MODULE_SIDECAR_INTERNAL_PORT: ${MDE_MODULE_SIDECAR_INTERNAL_PORT}
       MDE_MODULE_CACHE_DIR: /cache
     volumes:
-      - type: bind
-        source: ${MDE_MODULE_CACHE_DIR}
+      - type: volume
+        source: module-cache
         target: /cache
-        bind:
-          create_host_path: true
     healthcheck:
       test:
         - CMD
@@ -124,3 +124,7 @@ services:
     ports:
       - "${MDE_SIDECAR_BIND_ADDR}:${MDE_MODULE_SIDECAR_PORT}:${MDE_MODULE_SIDECAR_INTERNAL_PORT}"
     restart: unless-stopped
+
+volumes:
+  module-cache:
+    name: ${MDE_MODULE_CACHE_VOLUME}

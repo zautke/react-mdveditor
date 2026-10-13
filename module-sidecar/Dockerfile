@@ -2,10 +2,15 @@ FROM node:24-alpine
 
 WORKDIR /app
 
-# esbuild is the only dependency; npm (bundled with node) installs preview
-# packages into the cache volume at runtime.
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+# pnpm (the org's package manager) is pinned by package.json "packageManager"
+# and activated through corepack at build time, so nothing is downloaded at
+# runtime. It installs the sidecar's own dependency (esbuild) here and, at
+# runtime, preview packages into the cache volume.
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable \
+  && corepack install -g "$(node -p "require('./package.json').packageManager")" \
+  && pnpm install --prod --frozen-lockfile
 
 COPY modules.ts server.ts ./
 
