@@ -1,15 +1,24 @@
 # CURRENT TASK STATE
 
-## RESUME HERE — 2026-10-12 (late): shipped to main, branches and worktrees nuked
+## RESUME HERE — 2026-10-13: protocols, incident parent, Docker watchdog
 
-- Repo: `C:\Users\me\dev\mdeditor`, the only checkout and the only worktree. The duplicate clone `C:\Users\me\dev\react-mdveditor` was deleted (zero unique commits; its untracked `AGENTS.md` is salvaged under `docs/archive/salvage/`).
-- `main` = `development` = `539e9ff`. PR #1 (`feat/tabs-polish`, Phosphor tabs + UI pass 2 + module-sidecar React-preview imports) merged into `development` as `1ee7dc7`; PR #2 promoted `development` to `main`. The `main` tree equals verified tip `f02d6b8` (typecheck 0, lint 0, `pnpm test` 22/22, MessageBubble renders in Shared mode on :5250).
-- Branches left: `main`, `development`, and `chore/consolidate-salvage-2026-10-12` (open PR into `development`). Every other local and remote branch was deleted after a reachability check against `origin/main` or the salvage branch.
-- Salvage branch holds: a real merge of `fix/react-doc-imports-adagio` (old commits stay reachable; only the two external-import demos in `test_samples/`, `docs/life-by-design-webpage.html` and the March `GEMINI.md` notes land), the untracked `.design/` audit, and `.gitignore` rules for the 16 generated agent skill dirs.
-- Unreachable objects (f847536 orphan continuity, WIP stashes, probe snapshots) were verified to hold nothing absent from HEAD; left for gc. Archive tags kept.
-- Still dirty by design: tracked `.claude` symlink (macOS target, dead on Windows) shows as deleted. Do not commit that deletion; largo uses it.
-- KB record of the nuke: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-nuke-2026-10-12]]. Prior audit: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md).
-- Next work starts from a feature branch off `development`.
+- Repo `C:\Users\me\dev\mdeditor`, branch `feat/preview-tailwind` at `8815bb5`, pushed. It is 17 commits ahead of `origin/development`. `main` and `development` are both `539e9ff`, the merge of PR #2.
+- Open PRs, none of them draft. Do not merge any before the review bots have posted and been triaged:
+  - #3 `chore/consolidate-salvage-2026-10-12` into `development`.
+  - #4 `fix/pr2-review-findings` into `development`.
+  - #5 `feat/preview-tailwind` into `fix/pr2-review-findings` (stacked on #4).
+- Working tree: `D .claude` is the tracked symlink deletion. Never commit it, even under session rule S001; this is an open conflict for the user to decide. The untracked agent dirs stay untracked.
+- `package.json` still reads `1.0.0`. No bump has run under the new version policy, so the first merge into `development` must bump PATCH, add a `changeset.md` entry, and tag `v`-prefixed.
+- 2026-10-13 incident INC-2026-10-001 (SEV-5, RES-5) is closed. kb: `incident/inc-2026-10-13-adagio-docker-desktop-down-mdeditor-5250-down-sev-5-critical`.
+- Watchdog: the `DockerWatchdog` Scheduled Task runs `~/.agents/scripts/docker-watchdog.ps1` with config `~/.agents/local/docker-watchdog.json`. Only the mdeditor stack is registered.
+- Draft PR zautke/dot-agents#18 holds the watchdog script and the global-memory edits. The live `~/.agents` checkout is on local `main` with someone else's unpushed `(interim)` commit, so it is not pushed from there.
+- kb hubs created today:
+  - Session protocols, S001–S005: `protocols/session/session-protocols-readme-hub-index`.
+  - Incidents: `incident/incidents-readme-hub-index` plus `incident/incident-run-ledger-append-only`. It holds 32 incidents and 3 ledgers, all registered in place, with no moves.
+- Next:
+  - triage the bot reviews on #3, #4 and #5 and merge in order, applying the version policy;
+  - live-test the watchdog's recovery path in a planned window;
+  - open a separate ticket for the Disk 2 hardware errors (System event 154).
 
 _Compact resume point. Rewrite at each refresh._
-_Updated: 2026-10-12._
+_Updated: 2026-10-13._

@@ -413,8 +413,8 @@ switch ($Action) {
     if (-not $Out) { throw '-Out is required for -Action shot' }
     if ($Hwnd) {
       $h = [IntPtr]$Hwnd
+      Assert-Title $h   # before focusing: never steal focus from a window that is not ours
       Focus-Target $h
-      Assert-Title $h
       $r = Get-WindowRect $h
       $sx = $r.L; $sy = $r.T; $sw = $r.R - $r.L; $sh = $r.B - $r.T
     }
@@ -440,8 +440,8 @@ switch ($Action) {
   'act' {
     if (-not $Hwnd) { throw '-Hwnd is required for -Action act' }
     $h = [IntPtr]$Hwnd
+    Assert-Title $h   # before focusing: never steal focus from a window that is not ours
     Focus-Target $h
-    Assert-Title $h
     if ($X -ge 0 -and $Y -ge 0) {
       $r = Get-WindowRect $h
       [ExtCtl]::Click(($r.L + $X), ($r.T + $Y))

@@ -4,7 +4,7 @@
  *
  *   1. Validate the specifier (it arrives from the browser — trust boundary).
  *   2. Resolve it with Node's module resolution against the cache directory.
- *      A package that is not installed is `npm install`ed there.
+ *      Packages that are not installed are `pnpm add`ed there, batched.
  *   3. Bundle it with esbuild as CommonJS, leaving the caller's peers (React)
  *      as `require()` calls so the caller supplies its own single instance.
  *   4. Cache the bundle on disk, keyed by specifier, externals and the
@@ -46,7 +46,7 @@ const SPECIFIER_RE = new RegExp(
 /**
  * Accepts only bare npm specifiers (`pkg`, `@scope/pkg`, either with a
  * subpath). Rejects paths, URLs, `..` segments and anything a shell or the
- * filesystem could misread — the package name is passed to `npm install`.
+ * filesystem could misread — the package name is passed to `pnpm add`.
  */
 export function parseSpecifier(specifier: string): ParsedSpecifier {
   const match = SPECIFIER_RE.exec(specifier)
@@ -57,33 +57,110 @@ export function parseSpecifier(specifier: string): ParsedSpecifier {
 }
 
 /**
- * Installs one package into the cache directory, lifecycle scripts off, no
- * shell. Windows ships npm as `npm.cmd`, which only runs through a shell, so
- * there npm's own CLI script is run with this Node binary instead.
+ * Installs packages into the cache directory with pnpm (the org's package
+ * manager), in one run:
+ * - `--ignore-scripts`: preview packages come from the browser; no lifecycle code runs.
+ * - hoisted node_modules: loosely declared packages bundle the way they do from npm.
+ * - the content-addressed store lives inside the cache, on the same filesystem,
+ *   so packages shared between installs are hardlinked, not re-downloaded.
+ * - `--ignore-workspace`: a cache dir inside a pnpm workspace (a native run
+ *   from the repo) must never install into the workspace root.
+ * - `--loglevel=error`: quiet on success, but the failure reason reaches the 502.
+ * No shell: on Windows pnpm is a `.cmd` shim, so corepack's pnpm entry is run
+ * with this Node binary instead (corepack ships with Node).
  */
-export async function npmInstall(packageName: string, cacheDir: string): Promise<void> {
-  const args = ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--save', packageName]
+export async function pnpmInstall(packageNames: string[], cacheDir: string): Promise<void> {
+  const args = [
+    'add', '--ignore-scripts', '--ignore-workspace', '--loglevel=error', '--config.node-linker=hoisted',
+    '--store-dir', join(cacheDir, '.pnpm-store'), ...packageNames,
+  ]
   const [command, commandArgs] =
     process.platform === 'win32'
-      ? [process.execPath, [join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'), ...args]]
-      : ['npm', args]
-  await execFileAsync(command, commandArgs, { cwd: cacheDir })
+      ? [process.execPath, [join(dirname(process.execPath), 'node_modules/corepack/dist/pnpm.js'), ...args]]
+      : ['pnpm', args]
+  await execFileAsync(command, commandArgs, {
+    cwd: cacheDir,
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: INSTALL_TIMEOUT_MS,
+  }).catch((err: { stdout?: string; stderr?: string; message: string }) => {
+    // pnpm prints its errors (ERR_PNPM_FETCH_404, …) to stdout; execFile's
+    // message only carries stderr.
+    throw new Error(String(err.stdout || err.stderr || '').trim() || err.message)
+  })
 }
+
+/** How long a cold miss waits for the page's other parallel misses to arrive. */
+const BATCH_WINDOW_MS = 50
+/** A stalled registry must fail the waiting previews, not hold them forever. */
+const INSTALL_TIMEOUT_MS = 120_000
 
 export interface ModuleServiceOptions {
   cacheDir: string
-  install?: (packageName: string, cacheDir: string) => Promise<void>
+  install?: (packageNames: string[], cacheDir: string) => Promise<void>
 }
 
-export function createModuleService({ cacheDir, install = npmInstall }: ModuleServiceOptions) {
+type Waiter = { resolve: () => void; reject: (err: unknown) => void }
+
+export function createModuleService({ cacheDir, install = pnpmInstall }: ModuleServiceOptions) {
   const manifest = join(cacheDir, 'package.json')
   const bundleDir = join(cacheDir, '.bundles')
   mkdirSync(bundleDir, { recursive: true })
   if (!existsSync(manifest)) writeFileSync(manifest, '{ "private": true }\n')
 
-  // ponytail: one global install lock — npm must not run twice in one
-  // directory. Per-package locks if install throughput ever matters.
-  let installQueue: Promise<unknown> = Promise.resolve()
+  // One pnpm run at a time in the cache dir (it owns package.json and the
+  // lockfile there). Misses are collected for BATCH_WINDOW_MS, and misses that
+  // arrive while a run is going are installed together in the next run — a
+  // document's imports cost one install, not the sum of serial ones.
+  let pending = new Map<string, Waiter[]>()
+  let draining = false
+
+  function requestInstall(packageName: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      pending.set(packageName, [...(pending.get(packageName) ?? []), { resolve, reject }])
+      if (!draining) void drain()
+    })
+  }
+
+  async function installBatch(names: string[]): Promise<Map<string, unknown>> {
+    const failures = new Map<string, unknown>()
+    try {
+      await install(names, cacheDir)
+    } catch (err) {
+      if (names.length === 1) failures.set(names[0], err)
+      // One bad name (a typo'd import) fails the whole pnpm run; retry the rest
+      // one by one so the valid packages still install.
+      else for (const name of names) {
+        try { await install([name], cacheDir) } catch (single) { failures.set(name, single) }
+      }
+    }
+    return failures
+  }
+
+  async function drain(): Promise<void> {
+    draining = true
+    try {
+      while (pending.size > 0) {
+        await new Promise((r) => setTimeout(r, BATCH_WINDOW_MS))
+        const batch = pending
+        pending = new Map()
+        try {
+          const names = [...batch.keys()].filter((name) => installedVersion(name) === null)
+          const failures = names.length > 0 ? await installBatch(names) : new Map<string, unknown>()
+          for (const [name, waiters] of batch) {
+            for (const w of waiters) {
+              if (failures.has(name)) w.reject(failures.get(name))
+              else w.resolve()
+            }
+          }
+        } catch (err) {
+          // e.g. a half-written package.json: fail this batch, keep serving.
+          for (const waiters of batch.values()) for (const w of waiters) w.reject(err)
+        }
+      }
+    } finally {
+      draining = false
+    }
+  }
 
   function installedVersion(packageName: string): string | null {
     const pkgJson = join(cacheDir, 'node_modules', packageName, 'package.json')
@@ -103,14 +180,10 @@ export function createModuleService({ cacheDir, install = npmInstall }: ModuleSe
     const resolve = () => createRequire(manifest).resolve(specifier)
 
     if (installedVersion(packageName) === null) {
-      const run = installQueue.then(async () => {
-        if (installedVersion(packageName) === null) await install(packageName, cacheDir)
-      })
-      installQueue = run.catch(() => undefined)
       try {
-        await run
+        await requestInstall(packageName)
       } catch (err) {
-        throw new ModuleError(502, `npm install ${packageName} failed: ${(err as Error).message}`)
+        throw new ModuleError(502, `pnpm add ${packageName} failed: ${(err as Error).message}`)
       }
     }
 

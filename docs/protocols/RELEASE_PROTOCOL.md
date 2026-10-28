@@ -30,6 +30,9 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    hardcoded duplicates, unique ports, …), is declined with a PR reply naming the rule. (2026-10-12:
    an in-file `${MDE_SIDECAR_BIND_ADDR:-127.0.0.1}` default suggested by Codex was applied, then
    reverted in `50b0df3` by user directive.)
+   **Versions (org-wide policy, 2026-10-13):** PATCH bumps only when a PR is merged into `development`
+   (BUILD resets to 0); MINOR bumps when `development` is merged into `main` (PATCH and BUILD reset to 0).
+   See § "Org-wide branch and version policy".
 2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
@@ -52,6 +55,9 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    - Exercise every acceptance criterion of the change, including both branches of any switch
      (e.g. Shared and Isolated preview; narrow and wide viewport).
    - Run against the user's real state (their documents), never a fresh profile.
+   - **Field conditions only** (user directive 2026-10-12): never pre-warm caches, pre-install a
+     fixture's packages or seed anything so the run passes. Cold paths (a first-time package
+     install) are part of the test, and their latency is an acceptance metric: a stall is a bug.
 5. **Error gate.** Open DevTools by keyboard (`Ctrl+Shift+J`), clear, reload, exercise, read the
    console. Zero new errors attributable to the change. Baseline errors are listed with their
    source, not waved away.
@@ -60,7 +66,112 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    (`projects/mdeditor/mdeditor-automation-run-ledger-append-only`) and write
    `docs/browser-runs/<run>/run.md`: build/commit identity, profile, every step, a gate table
    (PASS / FAIL / NOT TESTED with artifact path), defects found. Only then commit.
+   The entry includes a **Metrics** block reporting every registered metric for the subsystems the run
+   exercised (kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry`), and each value is
+   appended to that metric's own append-only ledger citing the run id.
 8. **Leave the app as found:** restore orientation, theme, editor state and preview mode.
+
+## Org-wide branch and version policy (user directive 2026-10-13)
+
+Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-policy-development-and-main`):
+
+- `development` is the working branch; every feature/fix branch is cut from it and returns by PR.
+- `main` is the progression of thoroughly tested and verified, across-the-board working versions; it only
+  receives `development` by PR.
+- Version stamp `MAJOR.MINOR.PATCH.BUILD-<branch>` (e.g. `1.4.2.0-development`; `<branch>` = the branch the build came from):
+
+  | Event | Bump | Resets |
+  |---|---|---|
+  | **Every commit** | BUILD + 1 | — |
+  | PR merged into `development` | PATCH + 1 (the only time PATCH moves) + a new entry in `changeset.md` + the version tagged in git and pushed | BUILD → 0 |
+  | `development` merged into `main` | MINOR + 1 + the version tagged in git and pushed | PATCH → 0, BUILD → 0 |
+  | Breaking change | MAJOR — unchanged by this policy | — |
+
+- **Deterministic, non-negotiable:** `package.json` `version` is updated in the same step as every bump and
+  immediately afterwards mirrors **exactly** the current deployed release version **in full**, as
+  `MAJOR.MINOR.PATCH.BUILD-<branch>`; never ahead of or behind what is deployed.
+- **Patch bump ritual (non-negotiable):** every patch bump adds a new entry to `changeset.md` and the current
+  version is tagged in git and pushed. Minor bumps are tagged and pushed too, with no `changeset.md` entry.
+- **Tag format:** `v` prefix, **no branch name** — `vMAJOR.MINOR.PATCH.BUILD`, e.g. `v1.4.3.0` (patch bump, on
+  `development`) or `v1.5.0.0` (minor bump, on `main`). The bump level implies the branch.
+
+- **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
+  the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before
+  any merge into `main` is allowed. Noted here only; design deferred.
+
+## Hard metrics, deliberate negatives, deviating environments (user directive 2026-10-13)
+
+- **Metrics registry:** kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry` (under the
+  testing hub `projects/mdeditor/testing/mdeditor-testing-hub`). Each registered metric has its own
+  append-only ledger; once registered, it is recorded on every later run of its subsystem for the rest of the
+  project. First metric: **M001 React doctype cold render time** — bands moderate 15 s / high 30 s / critical
+  60 s, **record and report only** (no limit) until a major degradation trend appears.
+- **Deliberate-error tests are first-class** and reported positively: a negative test PASSES when exactly its
+  declared failure appears (error text, console entries, status) and nothing else; its console is compared
+  with the declared set, then cleared before the next test.
+- **Environment-deviating runs** (e.g. blocking the package registry) are avoided in almost all cases. A
+  small case with significant, considered value may run only if **two independent reviews agree**; its
+  results are labelled and never count toward field-condition metrics.
+
+## Console must be empty before cleanup (user directive 2026-10-12)
+
+Before any agent cleans up or closes down open work after a live run, the DevTools console of the
+window under test must show **zero errors** (screenshot of the console with the error counter).
+Errors attributable to an unrelated, pre-existing document are recorded with their source in the
+run ledger; errors from the change under test block cleanup and send the run back to step 6.
+
+## React doctype — full exercise (canonical, user directive 2026-10-12)
+
+> **FROZEN STANDARD (RDX v1.0.0, ratified 2026-10-13): closed for modification, open for extension.**
+> Fixtures 01–03 are the non-negotiable canonical base; `test_samples/react-doctype-exercise/canonical-fixtures.test.mjs`
+> fails on any byte change. Extend with `04+` fixtures and added stages only; never edit 01–03 or weaken a gate.
+> Full standard (fixtures verbatim, gates G0–G12, pressure matrix, coverage gaps): kb
+> `projects/mdeditor/protocols/react-doctype-exercise-canonical-standard`. Reference run and the quality bar for
+> every future agent: kb ledger entry "★ r2026-10-13-react-doctype-exercise — CANONICAL CONSOLIDATED ENTRY".
+> Restore includes the **active document** (closing tabs activates a neighbour; `activeDocId` is global).
+
+Required for any change touching the React Component doctype (`src/lib/react-preview/**`,
+`src/components/markdown/ReactPreview.tsx`, `module-sidecar/**`). Fixtures:
+[`test_samples/react-doctype-exercise/`](../../test_samples/react-doctype-exercise/):
+
+| # | Fixture | Pressure |
+|---|---|---|
+| 1 | `01-analytics-dashboard.tsx` | recharts (ResizeObserver/SVG), date-fns + `date-fns/locale` subpath, lucide-react, clsx, generics, reducer union, `satisfies` |
+| 2 | `02-kanban-store.tsx` | zustand + `zustand/middleware/immer` subpath (package hooks need one React), immer, framer-motion, nanoid, zod, TS `enum` |
+| 3 | `03-form-markdown-tabs.tsx` | react-hook-form + `@hookform/resolvers/zod` scoped subpath, `@radix-ui/react-tabs`, react-markdown + remark-gfm, react-syntax-highlighter style subpath, context, forwardRef, useId, dynamic Tailwind class |
+
+Procedure, user-impersonation only (click and type; paste with Ctrl+V counts as typing):
+
+1. Containers up and the app loaded (step 3). DevTools console open (`Ctrl+Shift+J`) and cleared.
+2. For each fixture in order:
+   1. Click the new-tab menu (the chevron beside "+") → **New React Component**.
+   2. Show the editor (edge capsule) if hidden, click into the editor, `Ctrl+A`, `Ctrl+V` the fixture
+      (put it on the clipboard first: `Get-Content -Raw <fixture> | Set-Clipboard`).
+   3. Wait for "Loading N packages" to clear; screenshot the render pane. Review it against the
+      fixture's expected render (charts drawn / board with three columns / composer with tabs).
+   4. Exercise one interaction in the render pane by click/type (toggle a region; add a task;
+      switch to the Preview tab).
+   5. Switch the preview to **Isolated**, screenshot, back to **Shared**.
+   6. Screenshot the console: **zero errors** before loading the next fixture.
+3. Cleanup: close the three test tabs (closing deletes their documents — required here), then
+   screenshot the console one last time: zero errors.
+4. Ledger entry with every screenshot and a PASS/FAIL row per fixture × mode.
+
+## New-document Markdown routing regression
+
+Run this extension when document creation, editing, or type detection changes. It does not replace
+the frozen React fixtures above.
+
+1. Record the active document and editor state. Click the **+ button itself**, without selecting or
+   forcing a document type from its menu. Screenshot the new document and its default input.
+2. Show the input pane, click inside it, select all, and type or paste a new Markdown document with
+   a heading, emphasis, and a list. Capture screenshots before and after each action.
+3. Verify the visible document-type identifier says **Markdown**, and the preview renders the heading,
+   emphasis, and list. React Preview controls, starter component, and compilation errors must be absent.
+   Do not manually choose Markdown to make this check pass.
+4. Switch to another document and back, then reload. Verify the Markdown input, identifier, and rendered
+   output remain correct. Record the console gate and the test document's identity in the run report.
+5. Remove only the test-created document and restore the original active document and editor state.
 
 ## adagio (Windows) only — agent windows live on the RIGHT half of the monitor
 
@@ -80,7 +191,13 @@ monitor (2560×1440, work area 0,0–2560,1392). Every browser window an agent d
 4. **Taking focus is allowed** for click/type/keys (user-impersonation requires it; user 2026-10-12:
    "You can take focus ... I'm watching educational videos"). Never move, resize or type into a window
    the agent did not open.
-5. Re-run `window-right-half.ps1` whenever the window may have moved (it is idempotent).
+5. Re-run `window-right-half.ps1 -Hwnd <h> -ExpectTitle '^Markdown Editor'` whenever the window may
+   have moved (it is idempotent and refuses a window whose title does not match).
+6. **Every `act` carries `-ExpectTitle '^Markdown Editor'`.** `ctl-act-retry.ps1` refuses `act` without
+   it, and the title is checked *before* the window is focused. A handle is not an identity: on
+   2026-10-12 the handle being driven ended up showing the user's Merlyn tab while they typed, and an
+   F5 meant for the preview reloaded their tab. If the title does not match, stop and open a new window.
+7. If the user is typing in Chrome, do not take focus; wait until the input surface is free.
 
 Sources (checked 2026-10-12): learn.microsoft.com "Positioning Objects on Multiple Display Monitors",
 "Multiple Monitor System Metrics" (use `GetMonitorInfo`, not `SM_CXSCREEN`/`SPI_GETWORKAREA`),

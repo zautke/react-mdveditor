@@ -1,5 +1,12 @@
 # Changeset
 
+## 1.0.3.0-development — 2026-10-28
+
+- Render Tailwind utilities in Shared and Isolated React previews and guard iframe resize loops.
+- Batch module installs with pnpm on a named Docker volume.
+- Preserve Markdown routing when new documents contain fenced React examples; detect conditional Tailwind classes.
+- Add routing regressions, canonical exercise fixtures, window-identity guards, and release policies from PR #5.
+
 ## 1.0.2.0-development — 2026-10-28
 
 - Support import-only React-preview packages and reject malformed module URLs without stopping the listener.
