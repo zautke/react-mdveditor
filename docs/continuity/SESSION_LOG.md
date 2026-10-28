@@ -2,6 +2,14 @@
 
 _Newest-first running handoff log._
 
+## 2026-10-12 (late) — ship to main, consolidate salvage, branch/worktree nuke
+
+- Re-verified the prior audit instead of trusting it. Three parallel read-only agents: old-branch file classification, unreachable-object diff against HEAD, untracked dirs + other clones + GitHub state. New facts the audit missed: duplicate clone `C:\Users\me\dev\react-mdveditor` (0 unique commits); unreachable `9cbed07` (pre-amend `f02d6b8`); f847536 has a parent and its continuity content is fully contained in HEAD (audit called it significant). 16 untracked agent dirs are one generated skill install (~68 MB, identical hashes).
+- Tip `f02d6b8`: typecheck 0, lint 0, `pnpm test` 22/22. Pushed; PR #1 retargeted `main` to `development`, merged (`1ee7dc7`); PR #2 `development` to `main` merged (`539e9ff`); `development` fast-forwarded. Main tree `28068a4` equals tip tree.
+- Salvage branch `chore/consolidate-salvage-2026-10-12` off `development`: `d1a0cea` real merge of `769f5ed` (conflicts to ours, `cdn.ts` dropped, March screenshots kept out of index), `89eeab6` untracked notes + `.gitignore`. PR into `development`.
+- Deleted 8 local branches and remote `feat/tabs-polish`, each guarded by `merge-base --is-ancestor` against `origin/main` or the salvage branch. Removed `.trees/final-mvp` and the duplicate clone. Tags untouched.
+- Hazard hit: `gh pr create --body "..."` through Git Bash executed backticked words as commands. Write PR bodies to a file from a quoted heredoc and pass `--body-file`.
+
 ## 2026-10-12 — React Preview MessageBubble fix and branch/worktree audit
 
 - User corrected an earlier false claim: local dev on `:5250` contains the latest React Preview MessageBubble subpath fix. Verified live GETs at `https://127.0.0.1:5250/src/lib/react-preview/import-parser.ts` (HTTP 200, 6,290 bytes) and `/src/components/markdown/ReactPreview.tsx` (HTTP 200, 73,328 bytes). Parser preserves full bare specifiers; ReactPreview resolves via the module sidecar. Commit `c75146f0bdd3baa8a41315ed4cce4588774a6803` includes a regression test. This proves served source behavior, not exact image SHA or rendered-browser behavior.

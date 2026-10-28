@@ -3,7 +3,16 @@
 _Current checkbox status is in newest dated section. Older sections remain as dated history; do not treat their statuses as current without rechecking._
 _Last refreshed: 2026-10-12._
 
-## Current checkpoint — React Preview and branch audit (2026-10-12)
+## Current checkpoint — ship, consolidate, nuke (2026-10-12 late)
+
+- [x] Push `feat/tabs-polish` (`f02d6b8`); PR #1 retargeted to `development` and merged (`1ee7dc7`).
+- [x] PR #2 `development` to `main` merged (`539e9ff`); `development` fast-forwarded to match. Main tree equals verified tip tree.
+- [x] Salvage branch `chore/consolidate-salvage-2026-10-12`: real merge of `fix/react-doc-imports-adagio` keeping only unique demos/notes; `.design/` audit; clone `AGENTS.md`; `.gitignore` for generated agent skill dirs. Pushed and PR'd into `development`.
+- [x] Deleted local branches: `feat/editable-tab-names-download-save`, `feat/enhanced-makefile-docker`, `feat/graphviz-doctype`, `feat/media-copy-snapshot`, `feat/modal-diagram-zoom-pan`, `feat/tab-system-redesign`, `fix/react-doc-imports-adagio`, `feat/tabs-polish`. Deleted remote `feat/tabs-polish`.
+- [x] Removed empty `.trees/final-mvp` and duplicate clone `C:\Users\me\dev\react-mdveditor`.
+- [ ] Review and merge the salvage PR into `development`.
+
+## Previous checkpoint — React Preview and branch audit (2026-10-12; superseded above)
 
 - [x] Commit React Preview npm subpath resolver and MessageBubble regression test: `c75146f0bdd3baa8a41315ed4cce4588774a6803`.
 - [x] Verify live `:5250` source endpoints serve parser preserving full npm subpaths and ReactPreview using the module sidecar. Exact image revision and browser render are not proven.
