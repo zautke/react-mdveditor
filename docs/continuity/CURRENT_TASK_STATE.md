@@ -16,8 +16,9 @@
   `r2026-10-28-development-routing`. M001 values are screenshot-derived upper bounds, not exact latency.
 - Four test documents removed; 44 original documents and active `doc-1793057614321-1` restored.
   Clipboard and visual settings restored; own Chrome window closed; temporary cache removed, original restored.
-- This documentation release prepares `1.0.4.0-development`; deploy that stamp after merging its PR.
-  Feature proof is bound to tested source `0d513a7`; this release changes documentation/version only.
+- Documentation branch uses BUILD increments. The development merge commit applies the next PATCH/reset,
+  changeset entry and tag, followed by deployment. Feature proof is bound to tested source `0d513a7`;
+  this release changes documentation/version only.
 - Root `D .claude` is pre-existing and explicitly excluded. Never commit or discard it without resolving
   the existing user-work conflict. Generated agent directories remain ignored.
 - Known baseline: original Markdown document's malformed fences expose raw SVG/placeholder HTML,
