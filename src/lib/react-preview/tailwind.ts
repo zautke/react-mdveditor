@@ -26,9 +26,11 @@ const entry = (scope: string) =>
     `@layer utilities { ${scope} { @tailwind utilities; } }`,
   ].join('\n')
 
-// className="…" / className={"…"} / className={`…`}, and class helpers' first string.
+// Direct literals and the first helper literal, including full template strings.
 const CLASS_STRING =
   /(?:className\s*=\s*\{?\s*|\b(?:cn|clsx|cva|twMerge|classNames)\(\s*)(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/g
+const CONDITIONAL_CLASS = /className\s*=\s*\{([^{}]*\?[^{}]*)\}|\b(?:cn|clsx|cva|twMerge|classNames)\(([^)]*)\)/g
+const CLASS_LITERAL = /"([^"]*)"|'([^']*)'|`([^`]*)`/g
 // ponytail: a curated list, not Tailwind's grammar. Bare words need a boundary
 // (`block` but not `blockquote`); Bootstrap-style `mb-3` still matches, since it
 // is valid Tailwind too. Extend when a real preview uses a missing family.
@@ -37,11 +39,13 @@ const UTILITY =
 
 /** True when the code's class strings use Tailwind utilities. */
 export function usesTailwind(code: string): boolean {
-  for (const match of code.matchAll(CLASS_STRING)) {
-    const classes = (match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, ' ')
-    if (classes.split(/\s+/).some((token) => UTILITY.test(token))) return true
-  }
-  return false
+  const hasUtility = (classes: string) =>
+    classes.replace(/\$\{[^}]*\}/g, ' ').split(/\s+/).some((token) => UTILITY.test(token))
+  if ([...code.matchAll(CLASS_STRING)].some((m) => hasUtility(m[1] ?? m[2] ?? m[3] ?? ''))) return true
+  return [...code.matchAll(CONDITIONAL_CLASS)].some((m) =>
+    [...(m[1] ?? m[2] ?? '').matchAll(CLASS_LITERAL)]
+      .some((literal) => hasUtility(literal[1] ?? literal[2] ?? literal[3] ?? '')),
+  )
 }
 
 /** Every class name used by `root` and its descendants (incl. SVG). */

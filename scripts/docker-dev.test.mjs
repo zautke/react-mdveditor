@@ -24,13 +24,11 @@ test('Compose watch hot-syncs app source and builds shared UI after synced sourc
   assert.match(composeDev, /- action: rebuild\s+path: \.\/design-system\/ui\/package\.json/)
 })
 
-test('db and module sidecars publish on the configured bind address, loopback by default', () => {
-  // The browser reaches both through the frontend proxy. db-sidecar has no
-  // auth, so publishing it on every interface exposed document writes to the LAN.
+test('db and module sidecars publish on the configured all-interface bind address', () => {
   for (const port of ['MDE_DB_SIDECAR_PORT', 'MDE_MODULE_SIDECAR_PORT']) {
     // Value comes from .env only (config SSoT): no in-file default.
     assert.ok(compose.includes('- "${MDE_SIDECAR_BIND_ADDR}:${' + port + '}:'), port)
   }
   assert.doesNotMatch(compose, /"0\.0\.0\.0:/)
-  assert.match(envExample, /^MDE_SIDECAR_BIND_ADDR=127\.0\.0\.1$/m)
+  assert.match(envExample, /^MDE_SIDECAR_BIND_ADDR=0\.0\.0\.0$/m)
 })

@@ -157,6 +157,22 @@ Procedure, user-impersonation only (click and type; paste with Ctrl+V counts as 
    screenshot the console one last time: zero errors.
 4. Ledger entry with every screenshot and a PASS/FAIL row per fixture × mode.
 
+## New-document Markdown routing regression
+
+Run this extension when document creation, editing, or type detection changes. It does not replace
+the frozen React fixtures above.
+
+1. Record the active document and editor state. Click the **+ button itself**, without selecting or
+   forcing a document type from its menu. Screenshot the new document and its default input.
+2. Show the input pane, click inside it, select all, and type or paste a new Markdown document with
+   a heading, emphasis, and a list. Capture screenshots before and after each action.
+3. Verify the visible document-type identifier says **Markdown**, and the preview renders the heading,
+   emphasis, and list. React Preview controls, starter component, and compilation errors must be absent.
+   Do not manually choose Markdown to make this check pass.
+4. Switch to another document and back, then reload. Verify the Markdown input, identifier, and rendered
+   output remain correct. Record the console gate and the test document's identity in the run report.
+5. Remove only the test-created document and restore the original active document and editor state.
+
 ## adagio (Windows) only — agent windows live on the RIGHT half of the monitor
 
 User directive 2026-10-12, confirmed live: the user works on the **left half** of adagio's single

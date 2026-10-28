@@ -32,6 +32,13 @@ test('usesTailwind sees braces-wrapped strings and class helpers', () => {
   assert.equal(usesTailwind('<a className={cn("text-sm", x)} />'), true)
 })
 
+test('usesTailwind sees utility literals in conditional class expressions', () => {
+  assert.equal(usesTailwind('<div className={active ? "custom-open" : "bg-slate-900"} />'), true)
+  assert.equal(usesTailwind('<div className={active ? "custom-open" : "custom-closed"} />'), false)
+  assert.equal(usesTailwind("const c = clsx(active ? 'flex' : 'hidden')"), true)
+  assert.equal(usesTailwind('<div className={`text-${accent}-700`} />'), true)
+})
+
 test('builds only the requested utilities and scopes theme variables to the preview', async () => {
   const build = createTailwindBuilder(readThemeCss, '[data-preview-tailwind]')
   const css = await build(['bg-slate-900', 'px-5', 'not-a-utility'])

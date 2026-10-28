@@ -11,58 +11,7 @@
 import { Atom } from 'lucide-react'
 import ReactPreview from '@/components/markdown/ReactPreview'
 import type { DocumentTypePlugin } from '../types'
-
-// ── Detection heuristic ─────────────────────────────────────────────
-
-/** Strong signal: `import ... from 'react'` */
-const reactImportPattern = /import\s+.*from\s+['"]react['"]/
-
-/** Medium signal: any ES import statement */
-const anyImportPattern = /^import\s+/m
-
-/** Medium signal: `export default function/const/class` or `export default () =>` */
-const exportDefaultPattern = /export\s+default\s+(function|const|class|\(?.*?\)?\s*=>)/
-
-/** Medium signal: PascalCase JSX component tag (not HTML) */
-const pascalCaseJsxPattern = /<[A-Z][a-zA-Z0-9]+[\s/>]/
-
-/** Medium signal: React hook usage */
-const hookPattern = /(useState|useEffect|useRef|useMemo|useCallback|useContext|useReducer|useId)\s*\(/
-
-/** JSX angle-bracket syntax (for combining with import) */
-const jsxReturnPattern = /return\s*\(?\s*<[a-zA-Z]/
-
-/**
- * Returns `true` when `text` looks like React/JSX/TSX source code.
- *
- * Uses a scoring model to avoid false positives on HTML or markdown:
- * - Strong signals (≥1 required alone): React import
- * - Medium signals (≥2 required): export default, PascalCase JSX,
- *   hooks, import + JSX combination
- *
- * These are intentionally strict: an HTML document starting with
- * `<div>` will NOT match because it lacks imports/exports/hooks.
- * Markdown with inline JSX-like syntax will NOT match either.
- */
-export function isReactText(text: string): boolean {
-  if (!text.trim()) return false
-
-  // ── Strong signals (any one is sufficient) ──────────────────
-  if (reactImportPattern.test(text)) return true
-
-  // Import from any package + JSX syntax = strong combined signal
-  if (anyImportPattern.test(text) && jsxReturnPattern.test(text)) return true
-
-  // ── Medium signals (need ≥2) ────────────────────────────────
-  let mediumCount = 0
-
-  if (exportDefaultPattern.test(text)) mediumCount++
-  if (pascalCaseJsxPattern.test(text)) mediumCount++
-  if (hookPattern.test(text)) mediumCount++
-  if (anyImportPattern.test(text)) mediumCount++
-
-  return mediumCount >= 2
-}
+import { isReactText } from './react-text'
 
 // ── Default content ─────────────────────────────────────────────────
 
