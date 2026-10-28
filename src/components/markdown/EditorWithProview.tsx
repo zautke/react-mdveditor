@@ -1034,15 +1034,13 @@ function App() {
           pressed={!isExpanded}
           onClick={toggleExpanded}
           label={isExpanded ? 'Show editor' : 'Hide editor'}
-          // Phones: an invisible 40px hit area beyond the thin visible grip.
-          className="max-sm:before:absolute max-sm:before:inset-y-0 max-sm:before:left-0 max-sm:before:w-10 max-sm:before:content-['']"
         />
       )}
 
       <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
-        {/* Toolbar + panes. The left inset reserves the capsule's width; the toolbar sits
+        {/* Toolbar + panes. The left inset reserves the capsule's hit area; the toolbar sits
             above the pane row so it stays visible when the editor takes the row below lg. */}
-        <div className={cn('flex flex-1 min-h-0 flex-col', !activeUsesCanvasLayout && 'pl-[max(14px,2vw)]')}>
+        <div className={cn('flex flex-1 min-h-0 flex-col', !activeUsesCanvasLayout && 'pl-[max(14px,2vw)] sm:pl-[max(24px,2vw)]')}>
           {/* File toolbar row — right-justified icon control panel; scrolls with edge fades on phones */}
           <div
             ref={toolbarOverflow.ref}

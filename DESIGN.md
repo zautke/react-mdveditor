@@ -39,8 +39,11 @@ The tarball is inside the Docker build context, which a `link:` to a sibling rep
 @source "../../node_modules/@abmex/ui/dist";          /* the kit's own utility classes */
 ```
 
-- Dark is the default. `.light` or `[data-theme="light"]` on any ancestor flips to
-  the bone-paper twin; nesting works. (docdex has no theme switch yet — see TASKS.)
+- The theme follows the OS by default (`DEFAULT_SETTINGS.theme` is `system`). Users
+  switch Light / Dark / System in Settings or with the toolbar `ThemeToggle`; a
+  pre-paint script applies the saved choice before first render. Phosphor itself is
+  dark-first: `.light` or `[data-theme="light"]` on any ancestor flips to the
+  bone-paper twin, and nesting works.
 - Radix/shadcn components keep their names (`bg-background`, `text-muted-foreground`,
   `ring-ring`, `rounded-md`); the adapter resolves them to Phosphor roles.
 - Hand-written CSS and inline styles read `--ph-*` roles directly, never `--color-*`

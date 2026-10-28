@@ -139,3 +139,41 @@ test('externals match exactly: a subpath of an external peer is still bundled', 
   })
   assert.equal(self.root, 'root', 'a specifier is never external to its own bundle')
 })
+
+test('an import-only package (exports map without "require") bundles through ESM', async (t) => {
+  // Node's resolver rejects these with ERR_PACKAGE_PATH_NOT_EXPORTED, which
+  // the service accepts. The bundle entry must then import, not require, or
+  // esbuild resolves with the "require" condition and fails with 422.
+  const cacheDir = mkdtempSync(join(tmpdir(), 'module-sidecar-'))
+  t.after(() => rmSync(cacheDir, { recursive: true, force: true }))
+  writePackage(cacheDir, 'esm-only', {
+    'package.json': JSON.stringify({
+      name: 'esm-only',
+      version: '1.0.0',
+      type: 'module',
+      exports: { '.': { import: './index.js' } },
+    }),
+    'index.js': "import React from 'react'\nexport const version = React.version\nexport default 'esm-default'",
+  })
+
+  const service = createModuleService({ cacheDir, install: async () => {} })
+  const mod = evaluate(await service.getBundle('esm-only', ['react']), {
+    react: { version: 'host-react' },
+  })
+  assert.equal(mod.__esModule, true)
+  assert.equal(mod.default, 'esm-default')
+  assert.equal(mod.version, 'host-react', 'react stays external on the ESM path too')
+
+  writePackage(cacheDir, 'esm-named', {
+    'package.json': JSON.stringify({
+      name: 'esm-named',
+      version: '1.0.0',
+      type: 'module',
+      exports: { '.': { import: './index.js' } },
+    }),
+    'index.js': 'export const only = 1',
+  })
+  const named = evaluate(await service.getBundle('esm-named', []), {})
+  assert.equal(named.only, 1, 'a package without a default export still bundles')
+  assert.equal(named.default, undefined)
+})

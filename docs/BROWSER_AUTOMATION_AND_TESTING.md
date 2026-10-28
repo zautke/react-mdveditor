@@ -123,6 +123,11 @@ docker compose logs url-sidecar --tail=200
 
 ## Acceptance Gate
 
+> **2026-10-12 — superseding gate (user directive):** the MANDATORY release protocol
+> [`protocols/RELEASE_PROTOCOL.md`](protocols/RELEASE_PROTOCOL.md) governs every change: containers up first,
+> user-impersonation-only proof (click/type) in profile me@lukezautke.com, console gate, kb run-ledger entry.
+> The gates below still apply inside it.
+
 Browser verification passes only if all of the following are directly observed in the current session:
 
 - production app behavior on `5200`

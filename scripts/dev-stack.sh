@@ -50,13 +50,17 @@ readonly REQUIRED_VARS=(
   MDE_DEV_TLS_DIR
   MDE_DEV_TLS_KEY_FILE
   MDE_HOST
+  MDE_MODULE_CACHE_DIR
+  MDE_MODULE_SIDECAR_INTERNAL_PORT
+  MDE_MODULE_SIDECAR_PORT
+  MDE_SIDECAR_BIND_ADDR
   MDE_SIDECAR_INTERNAL_PORT
   MDE_URL_SIDECAR_PORT
   VITE_MDE_APP_ORIGIN
   VITE_MDE_EXTRACT_PATH
 )
 
-readonly SIDECAR_SVCS=(db-sidecar url-sidecar)
+readonly SIDECAR_SVCS=(db-sidecar module-sidecar url-sidecar)
 readonly DEV_SVC="frontend-dev"
 
 # ── Argument bag ────────────────────────────────────────────────────
@@ -337,7 +341,8 @@ print_endpoints() {
 
   info ""
   info "  dev app     ${scheme}://${MDE_HOST}:${MDE_DEV_PORT}"
-  info "  db sidecar  http://127.0.0.1:${MDE_DB_SIDECAR_PORT}/health   (published to the daemon host)"
+  info "  db sidecar  ${scheme}://${MDE_HOST}:${MDE_DEV_PORT}/api/db/health   (raw port is loopback-only on the daemon host)"
+  info "  modules     ${scheme}://${MDE_HOST}:${MDE_DEV_PORT}/api/modules/health"
   info "  url sidecar http://${MDE_HOST}:${MDE_URL_SIDECAR_PORT}/health"
   info ""
   info "  ${C_DIM}ports are published on the Docker host (adagio), not on this machine${C_OFF}"
@@ -347,10 +352,27 @@ probe_health() {
   # shellcheck disable=SC1090
   set -a; source "$ARG_ENV_FILE"; set +a
 
-  local failures=0 url
-  for url in \
-    "http://${MDE_HOST}:${MDE_URL_SIDECAR_PORT}/health" \
-    "http://${MDE_HOST}:${MDE_DB_SIDECAR_PORT}/health"
+  local scheme="http"
+  [[ "${MDE_DEV_HTTPS:-false}" == "true" ]] && scheme="https"
+  local dev="${scheme}://${MDE_HOST}:${MDE_DEV_PORT}"
+
+  # db and module sidecars publish on MDE_SIDECAR_BIND_ADDR (loopback) on the
+  # daemon host, so their raw ports are not reachable from here. Their own
+  # container healthchecks always count; the browser path (the dev server's
+  # /api proxy, dev CA trusted through the system store) is probed only when
+  # the frontend runs, i.e. not for a sidecars-only stack.
+  local failures=0 url svc
+  for svc in db-sidecar module-sidecar; do
+    if [[ "$(compose ps --format '{{.Health}}' "$svc" 2>/dev/null)" == "healthy" ]]; then
+      ok "$svc healthy (container healthcheck)"
+    else
+      warn "$svc not healthy"
+      failures=$(( failures + 1 ))
+    fi
+  done
+  local -a urls=("http://${MDE_HOST}:${MDE_URL_SIDECAR_PORT}/health")
+  [[ "$ARG_SIDECARS_ONLY" == "yes" ]] || urls+=("${dev}/api/db/health" "${dev}/api/modules/health")
+  for url in "${urls[@]}"
   do
     if curl -fsS --max-time 8 "$url" >/dev/null 2>&1; then
       ok "$url"
