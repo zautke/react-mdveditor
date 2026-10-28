@@ -1,7 +1,7 @@
 {
   "name": "mdeditor",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1.0-development",
   "type": "module",
   "description": "A React-based markdown editor with live preview and syntax highlighting",
   "bin": {
