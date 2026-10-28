@@ -1,14 +1,15 @@
 # CURRENT TASK STATE
 
-## RESUME HERE — 2026-10-12: React Preview fix and branch audit
+## RESUME HERE — 2026-10-12 (late): shipped to main, branches and worktrees nuked
 
-- Repo: `C:\Users\me\dev\mdeditor`; branch `feat/tabs-polish`. React Preview npm-subpath fix and regression test are in `c75146f0bdd3baa8a41315ed4cce4588774a6803`; audit report and six continuity updates are committed on top. Branch is two commits ahead of origin; both remain unpushed.
-- Live `:5250` source endpoints returned HTTP 200 and show full bare specifiers plus module-sidecar resolution. This verifies served source behavior; exact running image SHA and browser-render behavior remain unproved.
-- `main` and `development` point to `f435cbdf`; PR #1 is open against `main` at remote head `9a2ffbc`. Local `c75146f` remains unpushed. No push, merge, or cleanup ran.
-- Full all-branch/worktree report and descending 20-commit inventory: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md). Two independent read-only reviews completed; corrections incorporated; final review found no further inconsistencies.
-- Preserve `.claude` tracked symlink deletion, 17 untracked agent/config dirs, report, `fix/react-doc-imports-adagio` unique commits, and orphan `f847536a` continuity work. Six stale refs were classified reachable elsewhere; no deletion ran.
-- Canonical KB record: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-archaeology-audit-2026-10-12]] (status tentative). Live schema validation has no registered `entity` schema. Neo4j smoke query passed, but G-7 projection did not run: legacy date-only project timestamp and missing session timestamp block typed-node mapping. DocMunch connector unavailable; continuity docs were read directly after path verification. KB-prime path corrections and stale migration-audit conflict are in `SESSION_LOG.md`.
-- No legacy/root continuity copies found; canonical files live in `docs/continuity/`.
+- Repo: `C:\Users\me\dev\mdeditor`, the only checkout and the only worktree. The duplicate clone `C:\Users\me\dev\react-mdveditor` was deleted (zero unique commits; its untracked `AGENTS.md` is salvaged under `docs/archive/salvage/`).
+- `main` = `development` = `539e9ff`. PR #1 (`feat/tabs-polish`, Phosphor tabs + UI pass 2 + module-sidecar React-preview imports) merged into `development` as `1ee7dc7`; PR #2 promoted `development` to `main`. The `main` tree equals verified tip `f02d6b8` (typecheck 0, lint 0, `pnpm test` 22/22, MessageBubble renders in Shared mode on :5250).
+- Branches left: `main`, `development`, and `chore/consolidate-salvage-2026-10-12` (open PR into `development`). Every other local and remote branch was deleted after a reachability check against `origin/main` or the salvage branch.
+- Salvage branch holds: a real merge of `fix/react-doc-imports-adagio` (old commits stay reachable; only the two external-import demos in `test_samples/`, `docs/life-by-design-webpage.html` and the March `GEMINI.md` notes land), the untracked `.design/` audit, and `.gitignore` rules for the 16 generated agent skill dirs.
+- Unreachable objects (f847536 orphan continuity, WIP stashes, probe snapshots) were verified to hold nothing absent from HEAD; left for gc. Archive tags kept.
+- Still dirty by design: tracked `.claude` symlink (macOS target, dead on Windows) shows as deleted. Do not commit that deletion; largo uses it.
+- KB record of the nuke: [[projects/mdeditor/reviews/mdeditor-branch-and-worktree-nuke-2026-10-12]]. Prior audit: [`BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md`](../../BRANCH_WORKTREE_ARCHAEOLOGY_2026-10-12.md).
+- Next work starts from a feature branch off `development`.
 
 _Compact resume point. Rewrite at each refresh._
 _Updated: 2026-10-12._

@@ -3,7 +3,12 @@
 _Source of truth for goals/phases. Rewritten in place; supersede stale facts._
 _Last refreshed: 2026-10-12._
 
-## Current checkpoint — 2026-10-12
+## Current checkpoint — 2026-10-12 (late): thin work path
+
+- Goal reached: tip-of-spear work shipped (`development` and `main` = `539e9ff`), all other useful work consolidated on `chore/consolidate-salvage-2026-10-12` (PR into `development`), every other branch, worktree and the duplicate clone removed. See `CURRENT_TASK_STATE.md`.
+- Working model from here: one checkout, short-lived feature branches off `development`, PR into `development`, then promote `development` to `main`.
+
+## Previous checkpoint — 2026-10-12 (superseded: everything below is now merged or deleted)
 
 - The React Preview MessageBubble npm-subpath fix is committed locally as `c75146f0bdd3baa8a41315ed4cce4588774a6803` on `feat/tabs-polish`.
 - Live GETs from `https://127.0.0.1:5250` returned the transformed `import-parser.ts` and `ReactPreview.tsx`; parser preserves full package subpaths and ReactPreview resolves them through the module sidecar. The regression test is in the commit.
