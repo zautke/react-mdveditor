@@ -1,5 +1,11 @@
 # Changeset
 
+## 1.0.4.0-development — 2026-10-28
+
+- Record the live new-document Markdown regression and canonical React exercise on development 1.0.3.0.
+- Preserve screenshot evidence, render-time upper bounds, baseline error attribution, and cleanup proof.
+- Refresh continuity after integrating PRs #3–#5; no runtime behavior changes in this documentation release.
+
 ## 1.0.3.0-development — 2026-10-28
 
 - Render Tailwind utilities in Shared and Isolated React previews and guard iframe resize loops.
