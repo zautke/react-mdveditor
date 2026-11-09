@@ -7,6 +7,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSlug from 'rehype-slug'
 import rehypeMathjax from 'rehype-mathjax'
 import { ViteMDXDCodeBlock } from './MdxCodeblock'
+import { DirectoryTree, looksLikeDirectoryTree } from './DirectoryTree'
 import { MediaAssetFrame } from './media/MediaAssetFrame'
 import { cn } from '@/lib/utils'
 
@@ -84,8 +85,21 @@ function MarkdownVideo(props: ComponentPropsWithoutRef<'video'>) {
 
 const markdownComponents: Components = {
     code({ className, children, node: _node, ...props }) {
-        const match = /language-(\w+)/.exec(className || '')
+        const match = /language-([\w-]+)/.exec(className || '')
         const codeContent = String(children).replace(/\n$/, '')
+
+        // Reusable directory-tree block: explicit `directory-tree` language,
+        // or auto-detected from box-drawing glyphs in plain `text` fences
+        // (chat exports frequently lose the fence language on ASCII trees).
+        if (
+            match &&
+            (match[1] === 'directory-tree' ||
+                match[1] === 'file-tree' ||
+                ((match[1] === 'text' || match[1] === 'txt' || match[1] === 'plaintext') &&
+                    looksLikeDirectoryTree(codeContent)))
+        ) {
+            return <DirectoryTree source={codeContent} />
+        }
 
         // Handle mermaid diagrams — lazy-loaded with Suspense
         if (match && match[1] === 'mermaid') {
@@ -228,6 +242,24 @@ const markdownComponents: Components = {
 const remarkPlugins = [remarkGfm, remarkMath]
 const rehypePlugins = [rehypeSlug, rehypeMathjax, rehypeRaw]
 
+/**
+ * Repair fences corrupted by invisible Unicode. Chat-app exporters (observed:
+ * Gemini web, 2026-10-26) splice U+200B zero-width spaces *between* the
+ * backticks of fenced code blocks — `` `\u200B`\u200B` `` — which remark
+ * cannot tokenize as a fence. The whole block then degrades into inline-code
+ * soup (this destroyed a 60-line ASCII directory tree in the wild).
+ *
+ * We strip invisible chars only from lines that contain a fence-like backtick
+ * run, leaving legitimate prose untouched.
+ */
+const INVISIBLE_RE = /[\u200B\u200C\u200D\uFEFF]/g
+function sanitizeMarkdown(markdown: string): string {
+    return markdown
+        .split('\n')
+        .map(line => (/`{2,}/.test(line) || /^\s*```/.test(line.replace(INVISIBLE_RE, '')) ? line.replace(INVISIBLE_RE, '') : line))
+        .join('\n')
+}
+
 // ── Component ───────────────────────────────────────────────────────
 
 interface MarkdownRendererProps {
@@ -243,7 +275,7 @@ function MarkdownRenderer({ children, className = '' }: MarkdownRendererProps) {
                 rehypePlugins={rehypePlugins}
                 components={markdownComponents}
             >
-                {children}
+                {sanitizeMarkdown(children)}
             </ReactMarkdown>
         </div>
     )
