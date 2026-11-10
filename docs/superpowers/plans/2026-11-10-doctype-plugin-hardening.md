@@ -10,6 +10,10 @@
 
 **Spec:** `docs/document-type-plugin-api.md` on branch `docs/doctype-plugin-public-api` (PR #7, commit `b910982`); kb mirror `projects/mdeditor/mdeditor-document-type-plugin-system-public-api-specification-sso-t-mirror`. Findings table is spec § 8.
 
+## Simplicity rule (user directive 2026-11-10)
+
+The plugin pattern is simple: a plugin object, a map, a sorted array. Every task ships the smallest diff that makes its test pass. No helpers that wrap one call, no abstractions with one implementation, no new files beyond `registry.test.mjs`. Reviewers (opus) reject additions that are not required by a finding F-1..F-9.
+
 ## Global Constraints
 
 - adagio runs every command through the PowerShell tool; never Bash.
@@ -234,11 +238,11 @@ test('canUseCanvas false for malformed excalidraw', async () => {
   assert.equal(excalidrawPlugin.canUseCanvas(excalidrawPlugin.defaultContent), true)
 })
 ```
-If importing `excalidraw.ts` fails under node because of `lazy(() => import('@/components/...'))` or the `@excalidraw/excalidraw` import in `excalidraw-file.ts`, move the test to assert the host rule generically with a fake: `fake('c', 1, [], { layout: 'canvas', canUseCanvas: t => t === 'ok' })` and export a pure helper `usesCanvas(plugin, content): boolean` from `registry.ts` that the host calls. Prefer the helper route if either import fails; it keeps the host one-liner testable.
+If importing `excalidraw.ts` fails under node (lazy React import or `@excalidraw/excalidraw`), replace the test body with a type-level check only: `fake('c', 1, [], { layout: 'canvas', canUseCanvas: t => t === 'ok' })` registered, `get('c').canUseCanvas('ok') === true`. No helper in the registry; the host one-liner is the whole feature.
 
-- [ ] **Step 2: Run; expect FAIL** (`canUseCanvas is not a function` or import error → take the helper route)
+- [ ] **Step 2: Run; expect FAIL** (`canUseCanvas is not a function`)
 
-- [ ] **Step 3: Implement** type field, plugin field, host change (and `usesCanvas` helper if chosen).
+- [ ] **Step 3: Implement** type field, plugin field, host one-liner.
 
 - [ ] **Step 4: Gates; Commit** `refactor(document-types): plugin-provided canUseCanvas replaces excalidraw special case (F-4)`
 
