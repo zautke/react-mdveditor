@@ -7,6 +7,8 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSlug from 'rehype-slug'
 import rehypeMathjax from 'rehype-mathjax'
 import { ViteMDXDCodeBlock } from './MdxCodeblock'
+import { DirectoryTree } from './DirectoryTree'
+import { looksLikeDirectoryTree, sanitizeMarkdown } from './directory-tree'
 import { MediaAssetFrame } from './media/MediaAssetFrame'
 import { cn } from '@/lib/utils'
 
@@ -84,8 +86,17 @@ function MarkdownVideo(props: ComponentPropsWithoutRef<'video'>) {
 
 const markdownComponents: Components = {
     code({ className, children, node: _node, ...props }) {
-        const match = /language-(\w+)/.exec(className || '')
+        const match = /language-([\w-]+)/.exec(className || '')
         const codeContent = String(children).replace(/\n$/, '')
+
+        if (
+            match &&
+            (match[1] === 'directory-tree' ||
+                match[1] === 'file-tree' ||
+                (['text', 'txt', 'plaintext'].includes(match[1]) && looksLikeDirectoryTree(codeContent)))
+        ) {
+            return <DirectoryTree source={codeContent} />
+        }
 
         // Handle mermaid diagrams — lazy-loaded with Suspense
         if (match && match[1] === 'mermaid') {
@@ -107,7 +118,7 @@ const markdownComponents: Components = {
             />
         ) : (
             <code className={className} {...props}>
-                {children}
+                {sanitizeMarkdown(children)}
             </code>
         )
     },
