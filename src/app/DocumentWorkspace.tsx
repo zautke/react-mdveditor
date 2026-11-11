@@ -235,7 +235,7 @@ RenderPane.displayName = 'RenderPane'
 
 // ── External file injection (CLI: `mde file.md`) ─────────────────────
 
-interface MdeFilePayload { title: string; content: string; filePath: string }
+interface MdeFilePayload { id?: string; title: string; content: string; filePath: string }
 
 interface SavePickerFileHandle {
   readonly name: string
@@ -452,12 +452,16 @@ function DocumentWorkspace() {
       const seenFilePaths = new Set(
         next.map(doc => doc.filePath).filter((filePath): filePath is string => Boolean(filePath))
       )
+      const seenIds = new Set(next.map(doc => doc.id))
       for (const file of files) {
-        if (seenFilePaths.has(file.filePath)) continue
+        // The server derives `id` from the path, so a second delivery of the same open
+        // (websocket event plus the pending queue, or another tab) is skipped here.
+        if (seenFilePaths.has(file.filePath) || (file.id && seenIds.has(file.id))) continue
         const baseName = file.filePath.split(/[\\/]/).pop() ?? file.filePath
         const kind = documentTypeRegistry.getByFileName(baseName)?.plugin.kind
           ?? documentTypeRegistry.detect(file.content)
-        const newId = generateDocId()
+        const newId = file.id ?? generateDocId()
+        seenIds.add(newId)
         lastId = newId
         next = [
           ...next,

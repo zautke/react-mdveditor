@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 
 export interface MdeFileData {
+  /** Derived from the file path: every delivery of the same file is the same document. */
+  id: string
   title: string
   content: string
   filePath: string
@@ -18,6 +21,16 @@ const pendingFiles: MdeFileData[] = []
  */
 export function mdeHeartbeat(): { ok: true; service: 'mde' } {
   return { ok: true, service: 'mde' }
+}
+
+/**
+ * Stable document id for a file opened from the CLI. The server delivers each open twice
+ * (a websocket event to connected pages and the pending queue for pages that load later), and
+ * each tab used to mint its own random id, so one open produced several documents. The same
+ * path now always maps to the same id, so the deliveries merge into one.
+ */
+export function externalDocumentId(filePath: string): string {
+  return `doc-ext-${createHash('sha1').update(filePath).digest('hex').slice(0, 12)}`
 }
 
 /**
@@ -47,7 +60,7 @@ export function parseMdeOpenBody(body: string): { files: MdeFileData[]; errors: 
     }
     const base = filePath.split(/[\\/]/).pop() ?? filePath
     const dot = base.lastIndexOf('.')
-    files.push({ title: dot > 0 ? base.slice(0, dot) : base, content, filePath })
+    files.push({ id: externalDocumentId(filePath), title: dot > 0 ? base.slice(0, dot) : base, content, filePath })
   }
   return { files, errors }
 }

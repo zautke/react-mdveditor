@@ -51,6 +51,19 @@ const MAX_SERVER_ERRORS = 3
 // never generates, mirrors or restores certificates there. Unset: the per-user state dir.
 const EXTERNAL_TLS_DIR = process.env.MDE_DEV_TLS_DIR ? resolve(process.env.MDE_DEV_TLS_DIR) : null
 const DEV_HTTPS_DIR = EXTERNAL_TLS_DIR ?? resolve(homedir(), '.local', 'state', 'mdeditor', 'dev-https')
+// A containerized dev server is started and supervised by docker compose, never by this CLI:
+// spawning `pnpm dev` here ran a second compose project and a second db-sidecar on the live DB.
+const CONTAINERIZED = EXTERNAL_TLS_DIR !== null
+
+function failContainerized(where) {
+  console.error(
+    `No MDE dev server answered at ${where}.\n` +
+    `MDE_DEV_TLS_DIR is set, so the dev server runs in a container and ${COMMAND_NAME} never starts it.\n` +
+    'Start it, then retry:\n' +
+    '  docker compose -f compose.yml -f compose.dev.yml up -d frontend-dev',
+  )
+  process.exit(1)
+}
 const DEV_HTTPS_REPO_DIR = resolve(PROJECT_ROOT, 'docker', 'dev-https')
 const DEV_HTTPS_LOCK_FILE = resolve(homedir(), '.config', 'mdeditor', 'dev-https-ca.sha256')
 const DEV_HTTPS_CA_CERT_FILE = resolve(DEV_HTTPS_DIR, 'ca.crt')
@@ -108,8 +121,36 @@ if (args.includes('--print-extensions') || args.includes('-E')) {
   process.exit(0)
 }
 
+function Usage() {
+  return `Usage: ${COMMAND_NAME} [options] <file|folder> [file|folder] ...
+
+Opens documents in the running MDE dev server. The server must already be up.
+
+Options:
+  -h, --help              Show this help and exit
+  -E, --print-extensions  Print the supported file extensions, one per line
+
+Environment (read from .env):
+  MDE_DEV_ORIGIN          Origin opened in the browser (the canonical dev origin)
+  MDE_CANDIDATE_ORIGINS   Comma-separated origins probed for a running server
+  MDE_DEV_TLS_DIR         Set when the dev server runs in a container. ${COMMAND_NAME} then
+                          never starts pnpm or docker compose; it only reports.`
+}
+
+if (args.includes('-h') || args.includes('--help')) {
+  console.log(Usage())
+  process.exit(0)
+}
+
+const unknownFlag = args.find(a => a.startsWith('-'))
+if (unknownFlag) {
+  console.error(`Unknown option: ${unknownFlag}\n`)
+  console.error(Usage())
+  process.exit(2)
+}
+
 if (args.length === 0) {
-  console.error(`Usage: ${COMMAND_NAME} <file|folder> [file|folder] ...`)
+  console.error(Usage())
   process.exit(1)
 }
 
@@ -377,21 +418,16 @@ async function isServerReady(baseUrl) {
       return true
     }
   } catch {
-    // Fall through to legacy probes for older servers.
+    // Fall through to the legacy status endpoint for older dev servers.
   }
 
-  try {
-    const ping = await requestJson(baseUrl, '/ping')
-    if (ping.ok && (ping.text.trim().length === 0 || ping.text.trim().toLowerCase() === 'pong')) {
-      return true
-    }
-  } catch {
-    // Fall through to the legacy status endpoint for older servers.
-  }
-
+  // Only the dev server (the vite middleware) serves /api/mde-open. The prod nginx
+  // answers /ping with "pong" and every unknown route with the SPA shell (HTML, 200),
+  // so neither a bare 200 nor "pong" proves this is a server that can open files.
+  // Require the JSON body the middleware actually returns.
   try {
     const res = await requestJson(baseUrl, '/api/mde-status')
-    return res.ok
+    return res.ok && res.json !== null && res.json.ok === true
   } catch {
     return false
   }
@@ -931,6 +967,7 @@ function spawnLocalDbSidecar() {
 }
 
 async function launchLocalDevServer() {
+  if (CONTAINERIZED) failContainerized(STARTUP_ORIGINS.join(', '))
   cleanupForbiddenLocalPorts()
   spawnLocalDbSidecar()
 
@@ -1015,6 +1052,7 @@ function restartRemoteProdServer() {
 }
 
 async function restartServerFor(origin) {
+  if (CONTAINERIZED) failContainerized(origin)
   const hostname = getOriginHostname(origin)
   const port = getOriginPort(origin)
 
@@ -1066,7 +1104,8 @@ async function openFilesWithRecovery(origin) {
     }
 
     errorCount += 1
-    if (errorCount >= MAX_SERVER_ERRORS) {
+    // A container is not restarted by this CLI, so retrying the same POST cannot help.
+    if (errorCount >= MAX_SERVER_ERRORS || CONTAINERIZED) {
       break
     }
 
@@ -1086,6 +1125,7 @@ const candidateOrigins = getCandidateOrigins()
 let activeBaseUrl = await resolveReadyOrigin(candidateOrigins)
 
 if (!activeBaseUrl) {
+  if (CONTAINERIZED) failContainerized(candidateOrigins.join(', '))
   console.log(
     `No running MDE on candidate origins (${candidateOrigins.join(', ')}); starting local dev server...`,
   )
@@ -1098,16 +1138,25 @@ let result = await openFilesWithRecovery(activeBaseUrl)
 const data = result.data
 activeBaseUrl = result.origin
 
-const browserResult = openBrowser(activeBaseUrl)
-if (browserResult.status !== 0) {
-  console.warn(`Could not open browser automatically for ${activeBaseUrl}`)
-}
-
+// A failed open must not open a browser: that only adds a stray app tab.
 if (!result.ok) {
   for (const err of data.errors ?? []) console.error(err)
   for (const err of errors) console.error(err)
   console.error(`Failed to open files after ${result.errorCount ?? MAX_SERVER_ERRORS} error(s)`)
   process.exit(1)
+}
+
+// The canonical dev origin from .env, not whichever candidate answered (a 127.0.0.1 tab
+// is a separate origin with its own localStorage cache of the documents).
+let browserOrigin = activeBaseUrl
+try {
+  if (process.env.MDE_DEV_ORIGIN) browserOrigin = new URL(process.env.MDE_DEV_ORIGIN).origin
+} catch {
+  console.warn(`Ignoring invalid MDE_DEV_ORIGIN: ${process.env.MDE_DEV_ORIGIN}`)
+}
+const browserResult = openBrowser(browserOrigin)
+if (browserResult.status !== 0) {
+  console.warn(`Could not open browser automatically for ${browserOrigin}`)
 }
 
 if (data.errors && data.errors.length > 0) {
