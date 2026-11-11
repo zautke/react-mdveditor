@@ -168,3 +168,26 @@ test('markdown normalize converts LaTeX delimiters and leaves other text alone',
   assert.equal(convertLatexDelimiters('\\[ E=mc^2 \\]'), '\n$$\nE=mc^2\n$$\n')
   assert.equal(convertLatexDelimiters('plain $x$ text'), 'plain $x$ text')
 })
+
+test('mermaid diagrams led by %% comments and directives are detected', () => {
+  for (const t of [
+    '%% note\nflowchart TD\n A-->B',
+    '%% one\n\n%% two\nsequenceDiagram\n  A->>B: hi',
+    '%%{init: {"theme": "dark"}}%%\nflowchart TD\n  A-->B',
+    '%%board\nflowchart TD\n  A-->B', // a comment is a comment, whatever it says
+  ]) {
+    assert.equal(isMermaidText(t), true, t)
+  }
+})
+
+test('a %% line that is not followed by a diagram stays non-mermaid', () => {
+  for (const t of [
+    '%%board\nsome notes about the board',
+    '%% just a comment\nmore text',
+    '%% only a comment',
+    '%% note\nflowchart TD', // header with no body line
+    '%%\n\nTimeline of the project\nwas long.',
+  ]) {
+    assert.equal(isMermaidText(t), false, t)
+  }
+})

@@ -51,7 +51,8 @@ const mermaidStarters = [
  *
  * Checks that the first non-empty line is a known mermaid keyword, optionally
  * followed by ':', a direction (TD, LR, ...), 'title ...' or a type modifier,
- * and that at least one more non-empty line follows.  Skips a leading YAML
+ * and that at least one more non-empty line follows.  Leading `%%` comment/directive
+ * lines are skipped before that check.  Skips a leading YAML
  * frontmatter block (--- ... ---) so that diagrams with per-diagram config are
  * detected correctly.  Fast, pure, and deterministic.
  */
@@ -67,7 +68,10 @@ export function isMermaidText(text: string): boolean {
 
   // A lone header is not a diagram yet, and prose such as "Timeline of the
   // project" must not match: demand a body line and a clean header tail.
+  // Leading `%%` lines are Mermaid comments and `%%{init: ...}%%` directives. They may
+  // precede the header, but they are not it: what follows must still be a diagram.
   const lines = content.split(/\r?\n/).filter((line) => line.trim())
+  while (lines.length > 0 && lines[0].trimStart().startsWith('%%')) lines.shift()
   if (lines.length < 2) return false
   const header = lines[0].trim().toLowerCase().match(/^([a-z0-9-]+)(.*)$/)
   if (!header || !mermaidStarters.some((starter) => starter === header[1])) return false
