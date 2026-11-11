@@ -1,5 +1,42 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-11: DocType Plugin API v2 (session 02c8a0e9, stopped by the user)
+
+- **Worktree and branch.** The worktree is `C:\Users\me\dev\mdeditor-worktrees\doctype-plugin-hardening`, branch `fix/doctype-plugin-hardening`, draft PR #8. Everything is pushed.
+  - The last spec commit is `b17e16e`. The last code commit is `489489e`. The docs-only commit `d0142f4` comes after both.
+  - PR #7 (`docs/doctype-plugin-public-api`) is superseded and still open. Closing it is the user's call.
+- **Plan.** `docs/superpowers/plans/2026-11-10-doctype-plugin-api-v2.md`. The handoff, session hub and respawn briefs are in kb under `projects/mdeditor/sessions/` (2026-11-10/11 notes).
+- **Done.**
+  - Contract v2 (types, registry, host): there are zero kind literals in the host. The host is renamed to `src/app/DocumentWorkspace.tsx`.
+  - Fixed: detection false positives, the Ctrl+K clip, the `mde` CLI, the stale-tab flush, and the db-sidecar per-chunk UTF-8 decode (`e7528b1`).
+  - Spec v2.0.0 has 5 worked examples, all verified literally: 101/101 tests and every gate green.
+  - The live battery a–k passed 11/11 with data byte-identical.
+- **Review.** The user's bar is ≥90 per reviewer. The last round (9) scored 86/92/85. The weakest type is PlantUML, because its live render has not been proven end to end.
+- **Containers.**
+  - `frontend-dev` runs from the MAIN checkout, with old UI code.
+  - The db-sidecar runs the UTF-8 fix, built from the worktree. Do NOT rebuild the db-sidecar from the main checkout before the PR merges, or the corruption bug comes back.
+- **Incident INC-2026-11-10 (kb `incident/`).** Pre-existing U+FFFD corruption exists in user docs. The fix is deployed; restore awaits the user's choice.
+  - Artifacts (durable): `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\`, including `restore-docs.mjs` (dry-run by default) and `reconstructed.json`.
+- **Leftovers.**
+  - 16 test docs sit in the DB: 15 from the final replay plus "Uml-68". Their ids are in `docs/browser-runs/2026-11-10-doctype-contract-v2-final/stale/`.
+  - The worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-plantuml` still exists.
+  - The active doc was not restored.
+  - Doc `doc-1793256858478-5` title: "05-layered" vs "merlyn-astra#5" is the user's decision.
+- **Next, in order.**
+  1. Clean up the leftovers.
+  2. Run the empirical live PlantUML gate.
+  3. Review rounds until every reviewer is ≥90.
+  4. Write the verbatim kb copy of the spec and deprecate the old spec notes.
+  5. The user decides the restore.
+  6. Release: bump to 1.1.0, add the CHANGELOG entry, triage the bots, merge PR #8.
+  7. The user's priorities 2 and 3: the directory-tree renderer, then the release-format cleanup.
+- **Rules learned this session.**
+  - Byte-exact data checks (SHA plus U+FFFD count per doc), never ASCII.
+  - Use `docker compose -p mdeditor` on every command.
+  - The container has no source mounts: rebuild after every edit.
+  - Close every QA tab you open.
+  - Agent shells do not keep variables between calls.
+
 ## Resume — 2026-10-28: development integrated and exercised
 
 - Root checkout: `C:\Users\me\dev\mdeditor`, `development`.
