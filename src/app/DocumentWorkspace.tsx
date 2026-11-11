@@ -313,7 +313,7 @@ function createFirstRunDocument(): EditorDocument {
     id: generateDocId(),
     title: 'Untitled-1',
     content: initialContent,
-    kind: 'markdown',
+    kind: FALLBACK_KIND,
     persistedToFileSystem: false,
   }
 }
