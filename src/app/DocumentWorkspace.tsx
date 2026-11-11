@@ -1037,7 +1037,13 @@ function DocumentWorkspace() {
               "max-sm:[&_button]:min-h-10 max-sm:[&_button]:min-w-10",
             )}
           >
-            <ButtonGroup aria-label="Tab layout" className="mr-1 shrink-0">
+            {/* The kit's ButtonGroup clips with overflow-hidden, which hid the Switcher popup (it has no
+                portal). Let it overflow and round the end controls instead: the first child clips itself,
+                the switcher trigger carries the right-hand radius. */}
+            <ButtonGroup
+              aria-label="Tab layout"
+              className="mr-1 shrink-0 overflow-visible [&>:first-child]:overflow-hidden [&>:first-child]:rounded-l-[var(--ph-radius)]"
+            >
               {/* Phones drop the direction toggles for the drawer trigger; the jump menu stays */}
               {isPhone ? (
                 <Dialog.Trigger asChild>
@@ -1063,7 +1069,7 @@ function DocumentWorkspace() {
                 shortcut={SWITCHER_SHORTCUT}
                 open={switcherOpen}
                 onOpenChange={setSwitcherOpen}
-                triggerClassName="size-9"
+                triggerClassName="size-9 rounded-r-[var(--ph-radius)]"
               />
             </ButtonGroup>
             <div className="mr-1 shrink-0">{newTabControl}</div>
