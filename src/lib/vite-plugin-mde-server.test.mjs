@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { parseMdeOpenBody } from './vite-plugin-mde-server.ts'
+import { Readable } from 'node:stream'
+
+import { parseMdeOpenBody, readRequestBody } from './vite-plugin-mde-server.ts'
 
 test('mde-open accepts file content and keeps the caller path as metadata', () => {
   const body = JSON.stringify({
@@ -30,4 +32,14 @@ test('mde-open reports malformed entries instead of reading from disk', () => {
 test('mde-open ignores the legacy filePaths-only body and rejects invalid JSON', () => {
   assert.deepEqual(parseMdeOpenBody(JSON.stringify({ filePaths: ['/etc/hostname'] })), { files: [], errors: [] })
   assert.throws(() => parseMdeOpenBody('{nope'), SyntaxError)
+})
+
+test('a multi-byte character split across request chunks is read intact', async () => {
+  const text = '{"files":[{"filePath":"a.md","content":"A1\u2013A4 \u2014 \u2192 \u{1F600}"}]}'
+  const bytes = Buffer.from(text, 'utf8')
+  const at = bytes.indexOf(Buffer.from('\u2013', 'utf8'))
+  for (const split of [at + 1, at + 2]) {
+    const chunks = [bytes.subarray(0, split), bytes.subarray(split)]
+    assert.equal(await readRequestBody(Readable.from(chunks)), text, `split at byte ${split}`)
+  }
 })

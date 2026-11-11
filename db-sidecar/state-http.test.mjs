@@ -9,6 +9,7 @@
  */
 
 import assert from 'node:assert/strict'
+import http from 'node:http'
 import test from 'node:test'
 import { doc, startSidecar } from './test-helpers.mjs'
 
@@ -226,6 +227,42 @@ test('an unknown route is a 404', async () => {
   try {
     const response = await fetch(`${sidecar.baseUrl}/nope`)
     assert.equal(response.status, 404)
+  } finally {
+    await sidecar.close()
+  }
+})
+
+// A multi-byte character can straddle a chunk boundary of the request stream. Each
+// chunk used to be decoded on its own, turning the split character into U+FFFD and
+// persisting the damage. Every full-state save is a chance to hit this.
+test('PUT /state/documents stores a multi-byte character split across request chunks intact', async () => {
+  const sidecar = await startSidecar()
+  try {
+    const content = 'range A1\u2013A4 \u2014 arrow \u2192 box \u2588 emoji \u{1F600} done'
+    const body = Buffer.from(JSON.stringify({ value: [{ ...doc('split'), content }] }), 'utf8')
+
+    // Split inside each multi-byte character (after its first byte and after its second).
+    const splits = []
+    for (const ch of ['\u2013', '\u2014', '\u2192', '\u2588', '\u{1F600}']) {
+      const at = body.indexOf(Buffer.from(ch, 'utf8'))
+      const width = Buffer.byteLength(ch, 'utf8')
+      for (let inside = 1; inside < width; inside++) splits.push(at + inside)
+    }
+
+    for (const split of splits) {
+      await new Promise((resolve, reject) => {
+        const req = http.request(`${sidecar.baseUrl}/state/documents`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Content-Length': body.length },
+        }, res => { res.resume(); res.on('end', resolve) })
+        req.on('error', reject)
+        req.write(body.subarray(0, split))
+        // Let the first part reach the server as its own chunk before the rest.
+        setTimeout(() => req.end(body.subarray(split)), 100)
+      })
+      const { body: state } = await sidecar.getState()
+      assert.equal(state.documents[0].content, content, `split at byte ${split}`)
+    }
   } finally {
     await sidecar.close()
   }

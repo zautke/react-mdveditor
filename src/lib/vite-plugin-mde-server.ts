@@ -52,6 +52,16 @@ export function parseMdeOpenBody(body: string): { files: MdeFileData[]; errors: 
   return { files, errors }
 }
 
+/**
+ * Read a request body as UTF-8 text. Bytes are collected first and decoded once:
+ * decoding each chunk separately turns a multi-byte character that straddles a chunk
+ * boundary into U+FFFD.
+ */
+export async function readRequestBody(req: AsyncIterable<Uint8Array | string>): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const chunk of req) chunks.push(Buffer.from(chunk))
+  return Buffer.concat(chunks).toString('utf8')
+}
 export function mdeServerPlugin(): Plugin {
   return {
     name: 'mde-server',
@@ -88,9 +98,7 @@ export function mdeServerPlugin(): Plugin {
         }
 
         if (req.method === 'POST' && url === '/api/mde-open') {
-          let body = ''
-          req.on('data', (chunk: unknown) => { body += String(chunk) })
-          req.on('end', () => {
+          void readRequestBody(req).then(body => {
             let parsed: ReturnType<typeof parseMdeOpenBody>
             try {
               parsed = parseMdeOpenBody(body)
@@ -108,6 +116,9 @@ export function mdeServerPlugin(): Plugin {
 
             res.writeHead(200, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ ok: true, opened: files.length, errors }))
+          }).catch(() => {
+            res.writeHead(400, { 'Content-Type': 'application/json' })
+            res.end(JSON.stringify({ error: 'Could not read request body' }))
           })
           return
         }

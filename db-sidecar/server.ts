@@ -46,17 +46,21 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(payload)
 }
 
+// Collect raw bytes and decode ONCE. Decoding each chunk separately turns a multi-byte
+// character split across a chunk boundary into U+FFFD, and that damage was persisted.
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
-    let body = ''
-    req.on('data', (chunk: unknown) => {
-      body += String(chunk)
-      if (body.length > 50 * 1024 * 1024) {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (chunk: Buffer) => {
+      chunks.push(chunk)
+      size += chunk.length
+      if (size > 50 * 1024 * 1024) {
         reject(new Error('Request body too large'))
         req.destroy()
       }
     })
-    req.on('end', () => resolve(body))
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
     req.on('error', reject)
   })
 }
