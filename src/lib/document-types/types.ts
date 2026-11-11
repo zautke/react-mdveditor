@@ -75,8 +75,12 @@ export interface DocumentTypePlugin {
    */
   readonly group: DocumentGroup
 
-  /** Icon component (from lucide-react) shown on tabs and menus. */
-  readonly icon: ComponentType
+  /**
+   * Icon component (from lucide-react) shown on tabs and menus.
+   *
+   * The host sizes it by passing a `className`; the component MUST apply it.
+   */
+  readonly icon: ComponentType<{ className?: string }>
 
   /**
    * Detection heuristic — returns `true` when `text` looks like this type.

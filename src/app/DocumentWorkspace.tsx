@@ -629,7 +629,7 @@ function DocumentWorkspace() {
     documentTypeRegistry.all().map(plugin => ({
       id: `new-${plugin.kind}`,
       label: `New ${plugin.label}`,
-      icon: createElement(plugin.icon, { className: 'h-4 w-4' } as Record<string, unknown>),
+      icon: createElement(plugin.icon, { className: 'h-4 w-4' }),
       onSelect: () => handleNewTab(plugin.kind),
     })),
     [handleNewTab]
