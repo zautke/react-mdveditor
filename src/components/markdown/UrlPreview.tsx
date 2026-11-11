@@ -212,10 +212,10 @@ function UrlPreview({ content, documentId }: RendererProps) {
 
   // Empty / bare-URL state — delegate to EmptyState with inline form.
   // The EmptyState's onFetched dispatches a custom event that the
-  // EditorWithProview handles to update document content.
+  // DocumentWorkspace handles to update document content.
   const handleFetched = useCallback(
     (result: FetchUrlResult) => {
-      // Dispatch a custom event — EditorWithProview listens for this
+      // Dispatch a custom event — DocumentWorkspace listens for this
       // to update the document's content field.
       window.dispatchEvent(
         new CustomEvent('url-preview-fetched', {

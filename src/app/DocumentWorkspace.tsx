@@ -307,7 +307,7 @@ function createFirstRunDocument(): EditorDocument {
   }
 }
 
-function App() {
+function DocumentWorkspace() {
   // Multi-document state — hydrated from the SQLite sidecar after mount. It starts
   // EMPTY rather than with a default document: hydration is async, so seeding a
   // default here would render a tab for a document that is about to be replaced,
@@ -1262,4 +1262,4 @@ function App() {
   )
 }
 
-export default App
+export default DocumentWorkspace
