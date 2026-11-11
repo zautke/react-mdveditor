@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**. Code at `fix/doctype-plugin-hardening` @ `489489e` (2026-11-10); spec-only commits after it. Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code at `fix/doctype-plugin-hardening` @ `489489e` (2026-11-10); later commits are spec-only (HEAD may be newer). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
@@ -20,7 +20,7 @@ The architecture has three parts:
 - **Contract.** `src/lib/document-types/types.ts`. It defines `DocumentTypePlugin`, `RendererProps` and `DocumentGroup`. This specification versions the contract.
 - **Plugin.** One file under `src/lib/document-types/plugins/`, a host-free detector file, and a renderer component.
 
-To add a doctype you write the plugin files and add exactly **four registration lines** outside them: two in the barrel, one in `bin/mde.mjs`, and one test path in `package.json`. Section 7 is a complete, copy-paste example. If you only read one section, read section 7.
+To add a doctype you write the plugin files and add exactly **four registration lines** outside them, plus one more `bin/mde.mjs` entry per additional extension: two in the barrel, one per extension in `bin/mde.mjs`, and one test path in `package.json`. Section 7 is a complete, copy-paste example. If you only read one section, read section 7.
 
 ---
 
@@ -557,6 +557,7 @@ pnpm --filter @braisenly/ui build
 - `module-sidecar` has its own `package.json` and `pnpm-lock.yaml` and is not a workspace package (`pnpm-workspace.yaml` lists only `apps/*` and `design-system/*`), so the root install does not cover it. Without its install, six module-sidecar tests in `test:preview` fail with `@esbuild/win32-x64 could not be found`.
 - `@braisenly/ui` is consumed from its built `dist`; the root app has no pre-hook that builds it (the Dockerfile and `apps/tabbar-harness` run the same command). Without it, `pnpm typecheck` reports missing or stale `@braisenly/ui` types.
 - After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `0d678c5`). The install prints `Ignored build scripts: es5-ext, sharp`; that warning is harmless.
+- If the checkout has no `.git` (for example a `git archive` copy), first run `git init`, `git add -A` and `git commit -m base`, then record the base.
 - Before you change anything, record your starting commit for the host-diff gate (§ 7.7) in a file outside the repository, because agent shells keep no variables between tool calls: `git rev-parse HEAD | Set-Content "$env:TEMP\mde-plugin-base-<kind>.txt"`.
 - Cleanup of a throwaway worktree after `pnpm install`: `git worktree remove --force <path>` can fail with "Filename too long". Then run `[System.IO.Directory]::Delete('<path>', $true)` followed by `git worktree prune`.
 
@@ -566,7 +567,7 @@ pnpm --filter @braisenly/ui build
 |---|---|---|---|
 | Plain text with a recognisable structure (rows, records) | CSV, § 7.1–7.6 | Free slot 1–4; below any built-in that also claims your content (json 7) | None |
 | Key/value configuration | TOML, § 5.3 | Free slot 1–4; two-signal detector | None |
-| Rendered by a remote service | PlantUML, § 7.9 | 12 or above when no built-in claims your header | `pnpm add -w` dependency lines; `.env.example` and `compose.dev.yml` lines for the server URL |
+| Rendered by a remote service | PlantUML, § 7.9 | 12 or above when no built-in claims your header | `pnpm add -w` dependency lines; `.env.example` and `compose.dev.yml` lines for the server URL; the main checkout `.env` key line (outside the repo) |
 | Canvas editor, no library | Board, § 7b | Free slot 1–4; exact `%%<kind>` header | None |
 | Canvas editor with an editor library | CodeMirror 6, § 7b | Free slot 1–4; exact `%%<kind>` header | `pnpm add -w` dependency lines |
 
@@ -859,6 +860,8 @@ This file is the § 8 template filled in for csv, with the same six test names, 
 
 ### 7.6 Registration lines (the only edits outside the plugin files)
 
+Four lines, plus one more `bin/mde.mjs` entry per additional extension (csv has one extension, so exactly four).
+
 1. `src/lib/document-types/index.ts`, after the last plugin import:
 
    ```ts
@@ -923,7 +926,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 | `test:sidecar` | db-sidecar server, sidecar health, dev scripts, `src/lib/vite-plugin-mde-server.test.mjs` (the `/api/mde-open` body), **`bin/mde-extensions.test.mjs`** (CLI parity) | Partly environment-dependent; the parity test is not |
 | `test:preview` | React preview tests, `react-text.test.mjs`, `registry.test.mjs`, the canonical fixtures, **your `<kind>-text.test.mjs`** | Pure Node |
 
-- [ ] Outside the plugin's own files, exactly four lines changed (the barrel `import { <kind>Plugin } from './plugins/<kind>'`, the barrel `register(<kind>Plugin)`, one `'.<ext>'` entry per extension in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the `<kind>-text.test.mjs` path in `package.json` `test:preview`; for csv: `csvPlugin`, `'.csv'`, `csv-text.test.mjs`), except for these sanctioned additions, only when needed: `package.json` `dependencies` plus `pnpm-lock.yaml` when a runtime dependency is added (§ 7.8), and one line each in `.env.example` and `compose.dev.yml` per server-URL key (§ 7.9), plus that key's line in the main checkout's gitignored `.env` (outside the worktree; required before the § 7.10 restore). Nothing else.
+- [ ] Outside the plugin's own files, exactly four lines changed, plus one more `bin/mde.mjs` entry per additional extension (the barrel `import { <kind>Plugin } from './plugins/<kind>'`, the barrel `register(<kind>Plugin)`, one `'.<ext>'` entry per extension in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the `<kind>-text.test.mjs` path in `package.json` `test:preview`; for csv: `csvPlugin`, `'.csv'`, `csv-text.test.mjs`), except for these sanctioned additions, only when needed: `package.json` `dependencies` plus `pnpm-lock.yaml` when a runtime dependency is added (§ 7.8), and one line each in `.env.example` and `compose.dev.yml` per server-URL key (§ 7.9), plus that key's line in the main checkout's gitignored `.env` (outside the worktree; required before the § 7.10 restore). Nothing else.
 - [ ] `pnpm typecheck` passes.
 - [ ] `pnpm lint` passes with zero warnings.
 - [ ] `pnpm test:preview` passes, including your `<kind>-text.test.mjs`.
@@ -953,9 +956,9 @@ The repository sets no Content-Security-Policy (no header or meta tag in `index.
 - Live check value: put `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` in the gitignored `.env` of the checkout that runs the container (§ 7.10). Use `https`: the dev origin is `https://adagio.local:5250`, and an `http` image would be blocked as mixed content. This sends the test diagrams to the public server; use only non-confidential test text. Running a self-hosted server is an operator task outside this drop-in contract.
 - Console gate: a failed image load from the server is a server or network fault, not a plugin defect. The live check requires a reachable server; if it is unreachable, fix that and rerun the check.
 
-PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Browser build: the package's `browser` field maps `index.js` to `browser-index.js`, which loads a prebundled `dist/plantuml-encoder.js` (pako deflate); only the Node entry uses `zlib`. Vite honours the `browser` field for client code, so no Node polyfill is needed. Status, 2026-11-10 at `0d678c5`: an agent built this plugin from this document alone. All plugin gates passed; `pnpm build` produced a 53 kB `PlantUmlPreview` chunk with no Node markers (no `Buffer`, `require` or `node:`), so no polyfill is needed; and the Node and browser encoders gave identical output. The live render still needs § 7.10.
+PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Browser build: the package's `browser` field maps `index.js` to `browser-index.js`, which loads a prebundled `dist/plantuml-encoder.js` (pako deflate); only the Node entry uses `zlib`. Vite honours the `browser` field for client code, so no Node polyfill is needed. Status, 2026-11-10 at `0d678c5`: an agent built this plugin from this document alone. All plugin gates passed; `pnpm build` produced a 53 kB `PlantUmlPreview` chunk with no Node markers (no `Buffer`, `require` or `node:`), so no polyfill is needed. Check your own build with `Select-String -CaseSensitive -Path dist/assets/PlantUmlPreview-*.js -Pattern '\bBuffer\b|require\(|node:'`, which MUST print nothing (`\b` keeps `ArrayBuffer` from matching); and the Node and browser encoders gave identical output. The live render still needs § 7.10.
 
-**Set `VITE_PLANTUML_SERVER_URL` before you build. Vite inlines the value at build time; when it is unset, the build constant-folds the `<img>` branch away and the tab only ever shows the "Set VITE_PLANTUML_SERVER_URL" message.**
+In a checkout without `.env`, create it first with `Copy-Item .env.example .env`, then set the key. **Set `VITE_PLANTUML_SERVER_URL` before you build. Vite inlines the value at build time; when it is unset, the build constant-folds the `<img>` branch away and the tab only ever shows the "Set VITE_PLANTUML_SERVER_URL" message.**
 
 `pnpm build` is the build gate. `vite preview` is optional: it needs `MDE_DB_PROXY_ORIGIN` set and a db-sidecar answering its health check, because `vite.config.ts` (lines 74–80) throws without the variable and waits for the sidecar. Install with `pnpm add -w plantuml-encoder` and `pnpm add -w -D @types/plantuml-encoder`. Priority 12: no built-in claims `@startuml`, and 12 is the first free slot above the built-ins. Each example in this document is standalone; if a slot is already taken in your tree, pick the next free one per § 5.3. Tests: the § 8 template applies with `KIND = 'plantuml'`, `EXTENSIONS = ['.puml']`, and two values you MUST edit before running it: `PRIORITY = 12` and `DEFAULT` set to the plugin's `defaultContent` below (the template defaults are 1 and `''`, which fail); the same four registration lines apply, plus the two env lines.
 
@@ -1018,6 +1021,20 @@ services:
 
 Why the main checkout's `.env` matters: compose fills `environment:` from the `.env` of the checkout it runs in. When the key is missing there, compose warns and injects an empty string. Vite's own rule: "environment variables that already exist when Vite is executed have the highest priority and will not be overwritten by `.env` files" (https://vite.dev/guide/env-and-mode, checked 2026-11-10), so that empty value wins over the value the image copied from `.env`. The renderer then shows "Set VITE_PLANTUML_SERVER_URL". This is why the restored container (§ 7.10) needs the key in the main checkout's `.env` too.
 
+#### PlantUML live-render checklist
+
+Run in this order. `<worktree>` is your worktree path.
+
+1. Dependencies: `pnpm -C <worktree> add -w plantuml-encoder` and `pnpm -C <worktree> add -w -D @types/plantuml-encoder`.
+2. Config: add `VITE_PLANTUML_SERVER_URL=` to `<worktree>\.env.example`, and the `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` line to `frontend-dev.environment` in `<worktree>\compose.dev.yml` (YAML above).
+3. Pre-check: § 7.10 step 1.
+4. `.env`: copy `C:\Users\me\dev\mdeditor\.env` to `<worktree>\.env` first (it overwrites), then add `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` to `<worktree>\.env` and to `C:\Users\me\dev\mdeditor\.env`.
+5. Swap and rebuild: § 7.10 step 2.
+6. Verify the served renderer contains the URL: `curl.exe -sk https://adagio.local:5250/src/components/markdown/PlantUmlPreview.tsx | Select-String 'plantuml.com'` MUST match. If it does not, the value did not reach the container (see "Why the main checkout's `.env` matters" above).
+7. Live check per `docs/protocols/RELEASE_PROTOCOL.md`: create a PlantUML tab and confirm the diagram renders; the console gate applies (a failed image load is a server or network fault).
+8. Restore: § 7.10 step 3.
+9. After the restore, open the PlantUML tab again and confirm it still renders. It does only because the main checkout `.env` has the key.
+
 ### 7.10 Live check from a worktree
 
 > **Edit → rebuild → verify.** The container has no source mounts, and the command below runs no watch session. After ANY edit, re-run the compose command, then verify that the served file contains your change, for example `curl.exe -sk https://adagio.local:5250/src/<path> | Select-String '<a string literal you added>'`. Vite serves transformed modules, so grep for a string literal from your change, not for a type annotation or an import line that the transform rewrites. Freeze the served checkout for the whole run: nobody else edits it.
@@ -1032,12 +1049,13 @@ docker compose ls
 docker ps --filter name=mdeditor- --format '{{.Names}} {{.Status}}'
 ```
 
-`docker compose ls` MUST show a project named `mdeditor`. `docker ps` MUST show `mdeditor-frontend-dev-1` and, each `(healthy)`, `mdeditor-url-sidecar-1`, `mdeditor-db-sidecar-1` and `mdeditor-module-sidecar-1`. Recreating the frontend briefly takes down `https://adagio.local:5250`, which the user may be using. An autonomous agent posts this pre-check output in its run log or report before recreating the container, and then proceeds; it does not stall waiting for a reply.
+`docker compose ls` MUST show a project named `mdeditor`. `docker ps` MUST show `mdeditor-frontend-dev-1` and, each `(healthy)`, `mdeditor-url-sidecar-1`, `mdeditor-db-sidecar-1` and `mdeditor-module-sidecar-1`. `mdeditor-frontend-prod-1` (port 5200) may also be listed; the swap does not touch it and it needs no restore. Recreating the frontend briefly takes down `https://adagio.local:5250`, which the user may be using. An autonomous agent posts this pre-check output in its run log or report before recreating the container, and then proceeds; it does not stall waiting for a reply.
 
 **2. Swap to the worktree.** Proved on 2026-11-10: this brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200.
 
 ```powershell
-Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # FIRST: overwrites; then add your VITE_* key. Gitignored: git check-ignore .env
+Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # FIRST: overwrites; then add your VITE_* key
+git -C <worktree> check-ignore .env   # MUST print .env (gitignored)
 Set-Location <worktree>; docker compose -p mdeditor -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
 docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
@@ -1357,6 +1375,8 @@ test('registry: wins for its own content and owns its extensions', () => {
   }
 })
 ```
+
+Filled values for PlantUML (§ 7.9): `<kind>` = `plantuml`, `<Kind>` = `PlantUml`, `PRIORITY = 12`, `EXTENSIONS = ['.puml']`, `DEFAULT = '@startuml\nAlice -> Bob: hello\n@enduml\n'`.
 
 If your detector can return `true` for any sample, it either has a higher priority than that kind (and you justify it in § 5.3 terms in a comment) or it is wrong.
 
