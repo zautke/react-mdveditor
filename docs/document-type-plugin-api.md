@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**, synced to `fix/doctype-plugin-hardening` @ `1402c0e` on 2026-11-10. Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code at `fix/doctype-plugin-hardening` @ `2cfdf31` (2026-11-10); spec-only commits after it. Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
@@ -193,6 +193,18 @@ export interface DocumentTypePlugin {
   readonly tabColor: string
 
   /**
+   * Rewrites ingested text into this type's canonical form.
+   *
+   * The host applies it AFTER `detect` has chosen this plugin, to text that
+   * enters a document: paste into an empty document, text drop, file drop,
+   * file picker, CLI open and the `mdeCreateDoc` bridge.  When the document
+   * already has content, a paste applies the active plugin's `normalize` to
+   * the pasted fragment only.  It MUST be pure and MUST NOT throw.  The result
+   * SHOULD still be accepted by `detect`.  Absent means identity.
+   */
+  readonly normalize?: (text: string) => string
+
+  /**
    * Claims dropped or pasted text that should be fetched into a document.
    *
    * Returns `null` when the plugin does not claim `text`.  Otherwise returns a
@@ -222,9 +234,9 @@ Every field is `readonly`. A plugin object MUST NOT be mutated after `register()
 | `icon` | `ComponentType` | MUST | Tab (`h-3.5 w-3.5`) and new-tab menu (`h-4 w-4`); host passes `className` | A `lucide-react` icon or any component that accepts `className` | Typecheck error if not a component |
 | `detect` | `(text: string) => boolean` | MUST | `registry.detect()` on paste into an empty document, text drop, file open with an unknown extension, CLI open with an unknown extension, state restore of documents without `kind`, and the `window.mdeCreateDoc` bridge | Pure, deterministic, no I/O, MUST NOT throw, SHOULD return within 1 ms for 100 KB input (peek a prefix, do not fully parse unless cheap). MUST return `true` for the plugin's own `defaultContent` unless `defaultContent` is `''`. SHOULD live in a host-free `<kind>-text.ts` so Node tests can import it (§ 7.2) | Throw: the whole detection pipeline throws and the paste or drop fails. False positive: other kinds' content is mis-typed (§ 5) |
 | `priority` | `number` | MUST | `register()` sorts by it descending; ties keep registration order | MUST be finite. SHOULD be a unique integer; a tie makes the registry warn and earlier registration wins. Choose by § 5.3 | Wrong slot: your detector steals another kind's content or never wins |
-| `renderer` | `ComponentType<RendererProps>` | MUST | `RenderPane` creates it for the active document on every render | Default-exported component with `displayName`. Heavy dependencies MUST be behind `React.lazy` inside a `Suspense` (§ 2.4) | A throw inside the renderer shows the React error boundary for that tab only |
+| `renderer` | `ComponentType<RendererProps>` | MUST | `RenderPane` creates it for the active document on every render | The value assigned here is the wrapper defined in `plugins/<kind>.ts`; that wrapper MUST be the file's default export and MUST set `displayName`. Heavy dependencies MUST be behind `React.lazy` inside a `Suspense` (§ 2.4) | A throw inside the renderer shows the React error boundary for that tab only |
 | `layout` | `'split' \| 'canvas'` | MUST | `RenderPane` padding/overflow and the shell choice | `'split'`: host shows a textarea plus your preview, passes `mode:'preview'`. `'canvas'`: host hides the textarea, passes `mode:'editor'`, and your renderer is the editor | A `'canvas'` plugin that never calls `onContentChange` loses edits |
-| `fileExtensions` | `readonly string[]` | MUST | `getByFileName`, `getByExtension`, `stripExtension`, `allExtensions` (file picker `accept`), and the `mde` CLI parity test | Each entry lowercase, starts with `.`, multi-dot allowed (`.url.html`). MUST be disjoint from every other plugin's entries. MUST equal the set added to `bin/mde.mjs` | Overlap: registry warns and the plugin that sorts first (higher priority, then earlier registration) owns the extension. Missing CLI line: `pnpm test` fails the parity test |
+| `fileExtensions` | `readonly string[]` | MUST | `getByFileName`, `getByExtension`, `stripExtension`, `allExtensions` (file picker `accept`), and the `mde` CLI parity test | Each entry lowercase, starts with `.`, multi-dot allowed (`.url.html`). MUST be disjoint from every other plugin's entries. MUST equal the set added to `bin/mde.mjs`. MUST be written in `plugins/<kind>.ts` as an inline array literal of single-quoted strings (`fileExtensions: ['.csv']`), because the parity test `bin/mde-extensions.test.mjs` parses the source text; a constant, spread or double-quoted string is invisible to it. MUST NOT contain any entry of `DANGEROUS_EXTENSIONS` in `src/lib/file-validation.ts`; note that the drop and picker validator checks only the text after the last dot, and the CLI path does not validate at all | Overlap: registry warns and the plugin that sorts first (higher priority, then earlier registration) owns the extension. Missing CLI line: `pnpm test` fails the parity test |
 | `exportMimeType` | `string` | MUST | Save: `Blob` type and `showSaveFilePicker` `types.accept` key | Valid IANA media type | Browser save picker rejects the type |
 | `exportExtension` | `string` | MUST | Save: filename suffix and picker `accept` value | MUST be a member of `fileExtensions` | Saved file reopens as another kind |
 | `defaultContent` | `string` | MUST | New tab of this kind | MAY be `''`. If not empty, `detect(defaultContent)` MUST be `true` | A paste into the new document can re-detect it as another kind |
@@ -232,8 +244,9 @@ Every field is `readonly`. A plugin object MUST NOT be mutated after `register()
 | `tabColor` | `string` | MUST | Tab accent | Any CSS color. Built-ins use `oklch(L C H)` with L 0.60–0.72 | Cosmetic |
 | `chipCode` | `string` | MUST | Tab chip in non-rail mode | 1–4 uppercase ASCII characters, unique across plugins | Cosmetic; a duplicate confuses users |
 | `group` | `DocumentGroup` | MUST | Ctrl+K switcher groups, iterated in `DOCUMENT_GROUPS` order | One of `'Markdown'`, `'Diagrams'`, `'Data & web'` | Typecheck error for any other string |
+| `normalize` | `(text: string) => string` | MAY | Host helper `normalizeFor(kind, text)` on every ingest path (G4, G5, G6, G7b), after `detect` chose the plugin; on a paste into a non-empty document, applied by the active plugin to the pasted fragment only | Pure, MUST NOT throw. The result SHOULD still satisfy `detect`. Absent means identity. The markdown plugin uses it to rewrite LaTeX delimiters (`convertLatexDelimiters` in host-free `plugins/markdown-text.ts`); most doctypes omit it | A throw breaks the paste or drop. A result that fails `detect` makes a later empty-document paste re-type the content |
 | `canUseCanvas` | `(content: string) => boolean` | MAY | Read only when `layout === 'canvas'`, on every render of the active document | Pure, MUST NOT throw. Absent means `true`. Return `false` when the content cannot be opened in your canvas; the host then shows the split shell so the user can repair the text | Absent on a fragile canvas: corrupt content opens an unusable canvas |
-| `ingest` | `(text) => (() => Promise<{content, title}>) \| null` | MAY | `findIngestor(text)` on text drop | The outer call claims the text: synchronous, pure, no I/O, MUST NOT throw; return `null` to decline. The returned thunk does the work (for example a fetch) and runs only when the host decides to auto-fetch. The resolved `content` MUST satisfy this plugin's `detect` | Side effects in the outer call fire on every drop, including declined ones |
+| `ingest` | `(text) => (() => Promise<{content, title}>) \| null` | MAY | `findIngestor(text)` on text drop, and on the URL modal result | Most doctypes MUST omit it. The host's manual fallback for a claimed text is the URL modal, so `ingest` MUST claim only a single `http(s)://` URL. The outer call claims the text: synchronous, pure, no I/O, MUST NOT throw; return `null` to decline. The returned thunk does the work (for example a fetch) and runs only when the host decides to auto-fetch. The resolved `content` MUST satisfy this plugin's `detect` | Side effects in the outer call fire on every drop, including declined ones |
 
 ### 2.3 `RendererProps`
 
@@ -245,7 +258,7 @@ Every field is `readonly`. A plugin object MUST NOT be mutated after `register()
 | `onContentChange` | yes | Replace the document text. A `'split'` renderer SHOULD NOT call it except to complete a pending action the user started inside the preview (the url plugin's fetch form) |
 | `onTitleChange` | yes | Rename the tab. Same restriction as `onContentChange` |
 
-Renderers MUST NOT use window events, globals or imports from the host to talk to the host. These two callbacks are the only channel.
+Renderers MUST NOT use window events, globals or imports from the host to talk to the host. These two callbacks are the only channel. Both are optional in the type even though the host always passes them: call them as `onContentChange?.(next)`, never with a non-null assertion `!`.
 
 ### 2.4 Renderer adaptation rule
 
@@ -278,22 +291,25 @@ Every doctype is text. The host reads files with `FileReader.readAsText` after `
 | G1 | New-tab menu and Ctrl+K | One "New `label`" item per plugin in `all()` order; switcher groups in `DOCUMENT_GROUPS` order | `label`, `icon`, `group` |
 | G2 | Tabs | Icon, accent, chip | `icon`, `tabColor`, `chipCode`, `label` |
 | G3 | New tab | `{ kind, content: defaultContent, title: defaultTitle(n) }` | `kind`, `defaultContent`, `defaultTitle` |
-| G4 | Paste | Only when the document is empty (`!content.trim()`), the resulting text is re-detected and the kind may change | `detect`, `priority` |
-| G5 | Text drop | `findIngestor(text)`; on a hit the host runs the thunk if auto-fetch is on, else opens the URL modal. Without a hit it calls `detect(text)` and creates a document | `ingest`, `detect`, `defaultTitle` |
-| G6 | File drop, file picker, CLI open | `getByFileName(name)?.plugin.kind ?? detect(content)`; title = `stripExtension(basename)` | `fileExtensions`, `detect` |
-| G7 | File picker `accept` | `text/*`, every `allExtensions()` entry, plus generic text extras | `fileExtensions` |
+| G4 | Paste | Document empty (`!content.trim()`): detect the raw resulting text, then apply the detected plugin's `normalize` to the whole text; the kind may change. Document not empty: keep the active kind and apply the active plugin's `normalize` to the pasted fragment only | `detect`, `priority` |
+| G5 | Text drop | `findIngestor(text)`; on a hit the host runs the thunk if auto-fetch is on, else opens the URL modal. Without a hit it calls `detect(text)` on the raw text, applies that plugin's `normalize`, and creates a document | `ingest`, `detect`, `normalize`, `defaultTitle` |
+| G6 | File drop, file picker, CLI open | Kind = `getByFileName(name)?.plugin.kind ?? detect(rawContent)`, then content = that plugin's `normalize(rawContent)`. An empty file opens an empty tab; title = `stripExtension(basename)`. For CLI opens, the title that `src/lib/vite-plugin-mde-server.ts` computes on the server (cut at the last dot) is ignored; the host recomputes it with `stripExtension`, so `a.url.html` becomes `a` | `fileExtensions`, `detect` |
+| G7 | File picker `accept` | `FILE_PICKER_ACCEPT` in the host: `text/*`, every `allExtensions()` entry, then a fixed list of generic text extensions (`.yaml`, `.toml`, `.csv`, `.log`, …) that open as `FALLBACK_KIND`. A duplicate between that list and a plugin's `fileExtensions` (for example `.csv`) is harmless. Plugin authors MUST NOT edit the host list; registering `fileExtensions` is enough | `fileExtensions` |
+| G7b | Bridge `window.mdeCreateDoc(text)` | Used by a React preview's "Open in MDE" action: `detect(text)` on the raw text, then `normalize`, then a new document titled `defaultTitle(n)` | `detect`, `normalize`, `defaultTitle` |
 | G8 | Restore | `doc.kind ?? detect(doc.content)`; documents with a kind are never re-detected on load | `detect` |
 | G9 | Render | `get(kind)`, then `createElement(renderer, { content, documentId, mode, onContentChange, onTitleChange })`. `RenderPane` re-renders only when `content`, `kind` or `documentId` changes; the callbacks are stable per document and are not compared | `renderer`, `layout` |
 | G10 | Shell | Canvas shell when `layout === 'canvas' && (canUseCanvas?.(content) ?? true)`, else split shell | `layout`, `canUseCanvas` |
-| G11 | Save | Blob of `content` with `exportMimeType`; filename `title + exportExtension` | `exportMimeType`, `exportExtension`, `label` |
+| G11 | Save | Blob of `content` with `exportMimeType`. Suggested filename is the tab title, plus `exportExtension` unless the title already ends with it (case-insensitive). After a save through the file picker, the tab title becomes the chosen file name | `exportMimeType`, `exportExtension`, `label` |
 | G12 | Fallback | Unknown or removed kinds render as `FALLBACK_KIND` (`'markdown'`); content is kept | — |
 
 ### 3.2 What the host never does
 
 - It never compares `kind` with a literal, imports a plugin file, or branches on a plugin identity.
-- It never calls `detect` while the user types. Only the events in G4, G5, G6 and G8 detect.
+- It never calls `detect` while the user types. Only these paths detect: paste into an empty document (G4), text drop without an ingestor hit and the URL modal result without one (G5), file drop, picker or CLI open with an unregistered extension (G6), the `mdeCreateDoc` bridge (G7b), and restore of a document without a kind (G8).
 - It never re-detects a document that already has a kind, except the empty-document paste in G4.
 - It never mutates a plugin object.
+- It never runs 
+ormalize on typed text, and never runs detect on normalized text: detection always sees the raw input.
 - It never passes binary data to a plugin.
 
 ---
@@ -365,10 +381,11 @@ Each row is a false positive that existed before v2.0.0 and the test that now pi
 
 Apply these rules in order:
 
-1. List every built-in whose `defaultContent` or typical content your detector could return `true` for. Your priority MUST be strictly below every plugin whose format is a structured subset of yours (example: a JSON array of arrays also looks like CSV, so csv is below json 7).
+1. List every built-in whose content your detector also returns `true` for. Your priority MUST be strictly below every such plugin, so the more specific format wins (example: `[1,2]` on two lines is valid JSON and also looks like CSV, so csv sits below json 7).
 2. Your priority MUST be strictly above every plugin your format could be mistaken for, which is at least markdown 0.
 3. Pick a free slot satisfying 1 and 2. If none exists, the detectors overlap too much; tighten your detector.
-4. Obligation: your test file MUST contain one negative assertion per built-in kind (§ 8, block "negatives") and one positive assertion for your own `defaultContent`.
+4. Weak signals. If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Example: TOML and INI headers look like `[section]`, but Markdown has task items `- [x]` and reference links `[id]: https://…`. A TOML detector therefore needs a `[section]` line at the start of a line **and** at least one `key = value` line, and it MUST reject lines of the form `[id]: url`.
+5. Obligation: your test file MUST contain one negative assertion per built-in kind (§ 8, block "negatives") and one positive assertion for your own `defaultContent`.
 
 ---
 
@@ -680,25 +697,83 @@ The test registers fakes instead of the real plugin because the real plugin file
 
 Run from the repository root in PowerShell. Each command MUST exit 0.
 
+Plugin-scoped gates (run these while developing):
+
 ```powershell
 pnpm typecheck
 pnpm lint
-pnpm test
-node --test --experimental-strip-types src/lib/document-types/plugins/csv-text.test.mjs
+pnpm test:preview
+node --test --experimental-strip-types bin/mde-extensions.test.mjs
 Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
 Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
 git diff --stat -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
 ```
 
-- [ ] Outside the four plugin files, exactly four lines changed: the barrel import, the barrel `register(csvPlugin)`, the `'.csv'` entry in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the test path in `package.json` `test:preview`.
+Merge gate: `pnpm test`. It runs three scripts in order:
+
+| Script | Runs | Environment |
+|---|---|---|
+| `test:persistence` | db-sidecar schema, state HTTP, durability, `src/lib/storage.test.mjs` | Depends on the local db sidecar environment; a failure here is not caused by a plugin |
+| `test:sidecar` | db-sidecar server, sidecar health, dev scripts, **`bin/mde-extensions.test.mjs`** (CLI parity) | Partly environment-dependent; the parity test is not |
+| `test:preview` | React preview tests, `react-text.test.mjs`, `registry.test.mjs`, the canonical fixtures, **your `<kind>-text.test.mjs`** | Pure Node |
+
+- [ ] Outside the four plugin files, exactly four lines changed: the barrel import, the barrel `register(csvPlugin)`, the `'.csv'` entry in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the test path in `package.json` `test:preview`. When a runtime dependency is added (§ 7.8), `package.json` `dependencies` and `pnpm-lock.yaml` change too, and nothing else.
 - [ ] `pnpm typecheck` passes.
 - [ ] `pnpm lint` passes with zero warnings.
-- [ ] `pnpm test` passes, including the csv test and the CLI parity test.
+- [ ] `pnpm test:preview` passes, including the csv test.
+- [ ] The parity test passes.
 - [ ] Both `Select-String` lines print `True`.
-- [ ] The last command prints nothing: the host and the contract are unchanged.
+- [ ] The `git diff` command prints nothing: the host and the contract are unchanged.
+- [ ] Merge gate: `pnpm test` passes.
 - [ ] Live, per `docs/protocols/RELEASE_PROTOCOL.md`: the app at `https://adagio.local:5250` shows "New CSV Table"; the new tab renders a table; dropping `Sales.csv` opens a csv tab titled `Sales`; the chip reads `CSV`; Ctrl+K lists it under "Data & web"; the console shows no `[DocumentTypeRegistry]` warning and no new error.
 
----
+### 7.8 Adding a runtime dependency
+
+The csv example needs none. If your renderer needs a package:
+
+1. `pnpm add <pkg>` from the repository root. This changes `package.json` `dependencies` and `pnpm-lock.yaml`. Never use npm or yarn.
+2. Import the package only from the renderer component, and load that component through `React.lazy` in `plugins/<kind>.ts` (§ 2.4). The plugin file and the `<kind>-text.ts` detector MUST NOT import it, so the main bundle and the Node tests stay free of it.
+3. Rebuild the dev container before the live check. `pnpm docker:dev` runs `docker compose -f compose.yml -f compose.dev.yml … up --build --watch` for `frontend-dev`; while it runs, a change to `package.json` or `pnpm-lock.yaml` triggers a rebuild through the `develop.watch` rules in `compose.dev.yml`. Wait until the container is healthy and the app loads.
+4. Remote services. The repository sets no Content-Security-Policy (no header or meta tag in `index.html`, `vite.config.ts` or the compose files as of `1402c0e`), so the browser's limits are CORS and mixed content. A renderer MUST NOT fetch remote resources directly at render time; the url plugin, for example, fetches through the `url-sidecar` service. A renderer that needs network access needs a sidecar endpoint, which is a host change outside this contract.
+
+## 7b. Worked skeleton: a `canvas` doctype
+
+Use `layout: 'canvas'` when your renderer is the editor. The reference implementation is `src/lib/document-types/plugins/excalidraw.ts` with `src/components/markdown/ExcalidrawSurface.tsx`. The skeleton below shows the four rules every canvas renderer MUST follow.
+
+```tsx
+// src/components/markdown/BoardSurface.tsx (renderer, loaded lazily by plugins/board.ts)
+import { useEffect, useRef, useState } from 'react'
+import type { RendererProps } from '@/lib/document-types/types'
+
+export default function BoardSurface({ content, documentId, onContentChange }: RendererProps) {
+  // Rule 1: keep local editing state.
+  const [draft, setDraft] = useState(content)
+  // Rule 2: remember the last text you emitted, and re-sync from `content`
+  // only when it differs from that value (an external change: paste, file open).
+  const lastEmitted = useRef(content)
+  useEffect(() => {
+    if (content === lastEmitted.current) return
+    lastEmitted.current = content
+    setDraft(content)
+  }, [content])
+
+  // Rule 3: emit the full replacement text. No debounce here: the host stores
+  // every call, and persistence is debounced by the host. Debounce only if
+  // serialising is expensive, and then flush on unmount.
+  const emit = (next: string) => {
+    setDraft(next)
+    if (next === lastEmitted.current) return
+    lastEmitted.current = next
+    onContentChange?.(next)
+  }
+
+  return <textarea data-doc={documentId} value={draft} onChange={(e) => emit(e.target.value)} />
+}
+```
+
+- Rule 4, `documentId` change: the same component instance can receive another document. Reset all local state by keying the lazy component in the wrapper: `createElement(LazyBoardSurface, { ...props, key: props.documentId })`.
+- `canUseCanvas`: set it when some text cannot be opened in your canvas (excalidraw uses `canUseCanvas: isExcalidrawContentValid`). The host then shows the split shell with the source textarea so the user can repair the text. Your renderer SHOULD still render an error message instead of throwing if it receives invalid text.
+- `mode` is `'editor'` for canvas plugins.
 
 ## 8. Conformance test template
 
@@ -710,13 +785,26 @@ import test, { beforeEach } from 'node:test'
 
 import { register, detect, getByFileName, stripExtension, _reset } from '../registry.ts'
 import { isTODOText } from './TODO-text.ts' // host-free detector
+import { DANGEROUS_EXTENSIONS } from '../../file-validation.ts' // imports nothing, loads under Node
 
 const KIND = 'TODO'
-const PRIORITY = 0 // TODO: your priority from § 5.3
+const PRIORITY = 1 // TODO: your priority from § 5.3; MUST be > 0 (0 is the markdown fallback)
 const EXTENSIONS = ['.todo'] // TODO: your fileExtensions
-const DEFAULT = 'TODO: paste your defaultContent here, or leave empty if it is empty'
+const DEFAULT = '' // TODO: paste your defaultContent here; leave '' if it is empty
 
 beforeEach(() => _reset())
+
+test('priority is above the markdown fallback', () => {
+  assert.ok(PRIORITY > 0)
+})
+
+test('extensions are safe: lowercase and none blacklisted', () => {
+  for (const ext of EXTENSIONS) {
+    assert.equal(ext, ext.toLowerCase())
+    // the validator checks only the text after the last dot
+    assert.equal(DANGEROUS_EXTENSIONS.has(ext.slice(ext.lastIndexOf('.'))), false, ext)
+  }
+})
 
 test('positive: own defaultContent', () => {
   if (DEFAULT) assert.equal(isTODOText(DEFAULT), true)
@@ -791,6 +879,7 @@ classDiagram
       +string tabColor
       +string chipCode
       +DocumentGroup group
+      +normalize?(text) string
       +canUseCanvas?(content) boolean
       +ingest?(text) thunk or null
     }
@@ -837,28 +926,35 @@ sequenceDiagram
       H->>R: get(kind)
       R-->>H: plugin
       H->>H: content = defaultContent, title = defaultTitle(n)
-    else Text drop
-      U->>H: drop text
-      H->>R: findIngestor(text)
+    else Text drop or mdeCreateDoc bridge
+      U->>H: raw text
+      H->>R: findIngestor(text) (drop only)
       alt hit and auto-fetch on
         H->>P: hit.run()
         P-->>H: content and title
       else no hit
-        H->>R: detect(text)
+        H->>R: detect(raw text)
         R-->>H: kind
+        H->>P: normalize(raw text)
+        P-->>H: content
       end
     else File drop, picker or CLI
-      U->>H: file name and text
+      U->>H: file name and raw text (may be empty)
       H->>R: getByFileName(name)
       R-->>H: plugin and ext, or undefined
       opt undefined
-        H->>R: detect(content)
+        H->>R: detect(raw text)
       end
+      H->>P: normalize(raw text)
       H->>R: stripExtension(name)
     else Paste into empty document
       U->>H: paste
-      H->>R: detect(resultingText)
+      H->>R: detect(raw resulting text)
       R-->>H: kind
+      H->>P: normalize(resulting text)
+    else Paste into non-empty document
+      U->>H: paste
+      H->>P: active plugin normalize(fragment), kind unchanged
     end
     H->>V: content, kind, documentId
     V->>R: get(kind)
@@ -866,13 +962,13 @@ sequenceDiagram
     V->>P: renderer(content, documentId, mode, onContentChange, onTitleChange)
 ```
 
-Validated 2026-11-10 (Mermaid Chart validator, sequence, valid). When an ingestor hit exists but auto-fetch is off, the host opens the URL modal. The modal's result takes the kind of the plugin that claims its source URL (`findIngestor(meta.sourceUrl)?.plugin.kind`, thunk not run), else `detect(content)`.
+Validated 2026-11-10 (Mermaid Chart validator, sequence, valid). When an ingestor hit exists but auto-fetch is off, the host opens the URL modal. The thunk's result and the modal's result are not normalized. The modal's result takes the kind of the plugin that claims its source URL (`findIngestor(meta.sourceUrl)?.plugin.kind`, thunk not run), else `detect(content)`.
 
 ### 9.3 Detection pipeline
 
 ```mermaid
 flowchart TD
-    T([text]) --> G{graphviz p11}
+    T([raw text]) --> G{graphviz p11}
     G -- true --> KG[graphviz]
     G -- false --> M{mermaid p10}
     M -- true --> KM[mermaid]
@@ -889,6 +985,7 @@ flowchart TD
     H -- false --> N{new plugin p1 to p4, e.g. csv p3}
     N -- true --> KN[new kind]
     N -- false --> MD[markdown p0, FALLBACK_KIND]
+    KG & KM & KE & KR & KJ & KU & KH & KN & MD --> NZ[content = winner normalize raw text, identity if absent]
 ```
 
 Validated 2026-11-10 (Mermaid Chart validator, flowchart, valid).
@@ -983,6 +1080,8 @@ v2.0.0 is MAJOR because `chipCode` and `group` are required and `tabIconColor` i
 | L-11 | HTML with module scripts detected as react | `isReactText` defers to `isHtmlText` | `4f9d121` |
 | L-12 | Inline code in prose detected as react | Inline spans stripped | `4f9d121` |
 | L-13 | "Timeline of…" and "Journey to…" detected as mermaid | Starter must be followed by a token and a second line | `4f9d121` |
+| N-1 | LaTeX delimiter rewrite was host code, applied to every kind, before detection | Optional `normalize` hook; markdown owns the rewrite in `plugins/markdown-text.ts`; every ingest path detects on raw text, then normalizes with the detected plugin. Behaviour change: CLI and bridge Markdown is now LaTeX-converted; non-Markdown kinds are no longer converted. MINOR-level addition inside this MAJOR | `84a17fc` |
+| N-2 | Empty files were silently ignored on drop and picker | An empty file opens an empty tab | `2cfdf31` |
 | R-1 | Host file `src/components/markdown/EditorWithProview.tsx` | Renamed to `src/app/DocumentWorkspace.tsx`, export `DocumentWorkspace` | `cd34f43` |
 
 ---
