@@ -321,3 +321,32 @@ test('the unload beacon carries the read revision, so a stale tab cannot overwri
     if (original) Object.defineProperty(globalThis, 'navigator', original)
   }
 })
+
+test('a hidden tab that changed nothing leaves no buffer that reverts another tab\'s newer write', async () => {
+  const server = install(makeServer({ documents: [{ ...doc('a'), title: 'old-title' }] }))
+
+  // Tab A loads, then saves what it loaded (the host does this after hydration).
+  await hydrateAll()
+  const held = await loadState('documents', [])
+  await saveState('documents', held)
+
+  // Tab B renames the document. Tab A is now stale but does not know it.
+  server.state.documents = [{ ...doc('a'), title: 'new-title' }]
+  server.state.__revision += 1
+
+  // Tab A goes hidden. The beacon is refused (stale revision); the stub models that by
+  // dropping it. Whatever flushOnUnload left in localStorage is what survives.
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon: () => true } })
+  try {
+    flushOnUnload('documents', held)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+  }
+
+  // A new page loads in the same browser profile and reconciles any leftover buffer.
+  __resetForTests()
+  await hydrateAll()
+
+  assert.equal(server.state.documents[0].title, 'new-title', 'the newer rename must survive the next page load')
+})

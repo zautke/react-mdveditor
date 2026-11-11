@@ -512,6 +512,12 @@ async function migrateLegacyLocalStorage(current: Record<string, unknown>): Prom
  * we use sendBeacon; the localStorage buffer is the backstop if even that is dropped.
  */
 export function flushOnUnload(key: string, value: unknown): void {
+  // Unchanged since this tab last loaded or saved it: nothing to flush. Buffering it
+  // anyway would leave a possibly stale view in localStorage (the beacon below is
+  // refused when another tab has written since), and the next page load in this
+  // profile would merge it over the server with "local wins" — reverting the newer
+  // write, e.g. a renamed tab.
+  if (hydrateOk && cache[key] === value) return
   bufferWrite(key, value)
   if (!hydrateOk) return
   try {
