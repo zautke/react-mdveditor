@@ -267,3 +267,20 @@ test('PUT /state/documents stores a multi-byte character split across request ch
     await sidecar.close()
   }
 })
+// The same defect at the size users actually hit: a full-state save is megabytes, so it
+// crosses dozens of chunk boundaries. A body made only of 3-byte characters puts most of
+// those boundaries inside a character, whatever the chunk size is.
+test('a 4 MB PUT of multi-byte text round-trips byte-exact', async () => {
+  const sidecar = await startSidecar()
+  try {
+    const content = '\u2013'.repeat(1_400_000)
+    const put = await sidecar.putState('documents', [{ ...doc('big'), content }])
+    assert.equal(put.status, 200)
+    const { body } = await sidecar.getState()
+    const got = body.documents[0].content
+    assert.equal(got.length, content.length)
+    assert.equal(got, content, `${(got.match(/\uFFFD/g) ?? []).length} U+FFFD introduced`)
+  } finally {
+    await sidecar.close()
+  }
+})
