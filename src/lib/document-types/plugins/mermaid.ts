@@ -49,9 +49,10 @@ const mermaidStarters = [
 /**
  * Returns `true` when `text` looks like raw mermaid diagram source.
  *
- * Checks whether the first non-empty line starts with one of the
- * known mermaid diagram keywords.  Skips a leading YAML frontmatter
- * block (--- ... ---) so that diagrams with per-diagram config are
+ * Checks that the first non-empty line is a known mermaid keyword, optionally
+ * followed by ':', a direction (TD, LR, ...), 'title ...' or a type modifier,
+ * and that at least one more non-empty line follows.  Skips a leading YAML
+ * frontmatter block (--- ... ---) so that diagrams with per-diagram config are
  * detected correctly.  Fast, pure, and deterministic.
  */
 export function isMermaidText(text: string): boolean {
@@ -64,8 +65,18 @@ export function isMermaidText(text: string): boolean {
     if (fm) content = content.slice(fm[0].length).trimStart()
   }
 
-  const firstWord = content.toLowerCase().split(/[\s\n]/)[0]
-  return mermaidStarters.some((starter) => firstWord === starter)
+  // A lone header is not a diagram yet, and prose such as "Timeline of the
+  // project" must not match: demand a body line and a clean header tail.
+  const lines = content.split(/\r?\n/).filter((line) => line.trim())
+  if (lines.length < 2) return false
+  const header = lines[0].trim().toLowerCase().match(/^([a-z0-9-]+)(.*)$/)
+  if (!header || !mermaidStarters.some((starter) => starter === header[1])) return false
+  const tail = header[2]
+  return (
+    tail === '' ||
+    tail.startsWith(':') ||
+    /^\s+(?:t[bd]|bt|rl|lr|title|showdata|horizontal|vertical)(?![a-z0-9])/.test(tail)
+  )
 }
 
 // ── Renderer wrapper ────────────────────────────────────────────────

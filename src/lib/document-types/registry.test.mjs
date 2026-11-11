@@ -4,6 +4,9 @@ import {
   register, detect, get, all, allExtensions, getByExtension, getByFileName,
   stripExtension, findIngestor, FALLBACK_KIND, _reset,
 } from './registry.ts'
+import { isMermaidText } from './plugins/mermaid.ts'
+import { isReactText } from './plugins/react-text.ts'
+import { isHtmlText } from './plugins/html-text.ts'
 
 export const fake = (kind, priority, fileExtensions = [], extra = {}) =>
   ({ kind, label: kind, priority, detect: () => false, fileExtensions, ...extra })
@@ -118,4 +121,44 @@ test('unknown kind falls back to the markdown plugin; empty detect falls back to
 
 test('get() throws a no-markdown-fallback error when the registry is empty', () => {
   assert.throws(() => get('ghost'), /no markdown fallback/)
+})
+// ── Detection false positives (negative matrix) ─────────────────────
+
+const jsonLike = (t) => { try { JSON.parse(t.trim()); return /^[[{]/.test(t.trim()) } catch { return false } }
+
+test('a JSON array of strings is not React, even when an element looks like an import', () => {
+  const text = `["import React from 'react'"]`
+  assert.equal(isReactText(text), false)
+  assert.equal(jsonLike(text), true)
+})
+
+test('an HTML document with an inline module script is not React', () => {
+  const html = '<!DOCTYPE html>\n<html><body><script type="module">\nimport { useState } from "react"\nconst App = () => { return <div/> }\n</script></body></html>'
+  assert.equal(isHtmlText(html), true)
+  assert.equal(isReactText(html), false)
+})
+
+test('prose that mentions hooks and components in inline code is not React', () => {
+  assert.equal(isReactText('Call `useState(0)` inside the <App/> component.\n\nMore prose.'), false)
+})
+
+test('real React with an import on its own line is still React', () => {
+  assert.equal(isReactText("// demo\nimport React from 'react'\nexport default function A() { return <div/> }"), true)
+})
+
+test('prose that starts with a mermaid keyword is not mermaid', () => {
+  for (const t of ['Timeline of the project\nwas long.', 'Journey to the West\nis a novel.', 'Pie in the sky\nsaid nobody.', 'Graph theory\nstudies nodes.', 'Gantt chart for Q3\nlater.']) {
+    assert.equal(isMermaidText(t), false, t)
+  }
+})
+
+test('a lone mermaid header is not a diagram yet; a header with a body is', () => {
+  assert.equal(isMermaidText('flowchart TD'), false)
+  assert.equal(isMermaidText('timeline\n  2024 : launch'), true)
+})
+
+test('real mermaid headers still match', () => {
+  for (const t of ['flowchart TD\n  A-->B', 'graph LR;\n  A-->B', 'sequenceDiagram\n  A->>B: hi', 'pie title Pets\n  "Dogs": 3', 'gitGraph:\n  commit', 'gitGraph LR:\n  commit', 'stateDiagram-v2\n  [*] --> S', 'xychart-beta horizontal\n  x-axis [a]', '---\ntitle: t\n---\nflowchart TD\n  A-->B']) {
+    assert.equal(isMermaidText(t), true, t)
+  }
 })
