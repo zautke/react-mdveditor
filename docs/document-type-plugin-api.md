@@ -388,11 +388,11 @@ Apply these rules in order:
 1. Sit below any plugin more specific than you, and above any plugin less specific whose detector also claims your content. List every built-in whose detector returns `true` for some of your content, or whose content your detector accepts, and decide for each which format is more specific. Example: `[1,2]` on two lines is valid JSON and also looks like CSV; JSON is more specific, so csv (3) sits below json (7).
 2. Worked case for a JSON-shaped format (your content is a JSON object with a marker key, like excalidraw). json (7) accepts all your content, and excalidraw (9) may too if your marker overlaps. You are more specific than both, so you MUST be above 7, and above 9 if excalidraw's detector also claims you. Slots 8–11 are taken, so use 12 or higher.
 3. Every new plugin is above markdown (0): priority MUST be at least 1.
-4. Pick a free slot satisfying rules 1–3. If none exists, the detectors overlap too much; tighten your detector. Priority also sets your position in the new-tab menu (§ 2.2), so a high slot puts you near the top; that is acceptable and not a reason to pick a lower slot.
+4. Pick a free slot satisfying rules 1–3. Free slots are stated relative to the built-ins only: 1–4, and 12 and above. The examples in this document (csv 3, board 2, toml 4, cm6 1, plantuml 12) are not installed; if one of them, or any other plugin, already occupies your slot, take the next free one. If none exists, the detectors overlap too much; tighten your detector. Priority also sets your position in the new-tab menu (§ 2.2), so a high slot puts you near the top; that is acceptable and not a reason to pick a lower slot.
 5. Weak signals. If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Do not remove `.toml`, `.csv` or any other entry from the host's generic picker list (G7) when you add such a plugin.
 6. Obligation: your test file MUST pass the § 8 tests `'negatives: one sample per built-in kind'` and `'positive: own defaultContent is non-empty and detected'`, and the other four tests of the template.
 
-Worked TOML example for rule 5. TOML `[section]` headers resemble Markdown task items `- [x] task` and reference links `[id]: https://example.com`, so one signal is not enough. Priority 4: TOML is more specific than markdown (0), and a TOML key line can contain commas that the csv example (3) would accept.
+Worked TOML example for rule 5. TOML `[section]` headers resemble Markdown task items `- [x] task` and reference links `[id]: https://example.com`, so one signal is not enough. Priority 4: TOML is more specific than markdown (0) and overlaps no other built-in, so any free slot 1–4 works; this example takes 4.
 
 ```ts
 // src/lib/document-types/plugins/toml-text.ts
@@ -440,6 +440,82 @@ export const tomlPlugin: DocumentTypePlugin = {
 }
 ```
 
+The filled § 8 test for TOML, `src/lib/document-types/plugins/toml-text.test.mjs` (verified 2026-11-11: `node --test` 6/6 pass):
+
+```js
+import assert from 'node:assert/strict'
+import test, { beforeEach } from 'node:test'
+
+import { register, detect, getByFileName, stripExtension, _reset } from '../registry.ts'
+import { isHtmlText } from './html-text.ts' // real html detector, host-free
+import { isTomlText } from './toml-text.ts'
+import { DANGEROUS_EXTENSIONS } from '../../file-validation.ts' // imports nothing, loads under Node
+
+const KIND = 'toml'
+const PRIORITY = 4 // tomlPlugin.priority
+const EXTENSIONS = ['.toml']
+const DEFAULT = '[server]\nport = 8080\n' // tomlPlugin.defaultContent
+const ALLOW_EMPTY_DEFAULT = false // set true only with a comment saying why the default is empty (§ 2.2)
+
+const isJson = (t) => { try { JSON.parse(t); return true } catch { return false } }
+
+beforeEach(() => _reset())
+
+test('priority is above the markdown fallback', () => {
+  assert.ok(PRIORITY > 0)
+})
+
+test('extensions are safe: lowercase and none blacklisted', () => {
+  for (const ext of EXTENSIONS) {
+    assert.equal(ext, ext.toLowerCase())
+    // the validator checks only the text after the last dot
+    assert.equal(DANGEROUS_EXTENSIONS.has(ext.slice(ext.lastIndexOf('.'))), false, ext)
+  }
+})
+
+test('positive: own defaultContent is non-empty and detected', () => {
+  if (!ALLOW_EMPTY_DEFAULT) assert.notEqual(DEFAULT, '')
+  if (DEFAULT) assert.equal(isTomlText(DEFAULT), true)
+})
+
+test('negatives: one sample per built-in kind', () => {
+  const samples = {
+    markdown: '# Title\n\nSome prose.',
+    mermaid: 'graph TD\n  A --> B',
+    graphviz: 'digraph G {\n  a -> b;\n}',
+    json: '{\n  "hello": "world"\n}',
+    excalidraw: '{"type":"excalidraw","version":2,"elements":[]}',
+    react: "import { useState } from 'react'\nexport default function App() { return <div /> }",
+    html: '<!doctype html>\n<html><body></body></html>',
+    url: 'https://example.com/article',
+    markdownTask: '- [x] task',
+    markdownRefLink: '[id]: https://example.com',
+    mermaidComment: '%% note\nflowchart TD',
+  }
+  for (const [name, text] of Object.entries(samples)) {
+    assert.equal(isTomlText(text), false, name)
+  }
+})
+
+test('detector is total: never throws', () => {
+  for (const t of ['', ' ', '\n\n', '{', '"', 'x'.repeat(100000)]) {
+    assert.doesNotThrow(() => isTomlText(t))
+  }
+})
+
+test('registry: wins for its own content and owns its extensions', () => {
+  register({ kind: 'markdown', label: 'md', priority: 0, detect: () => true, fileExtensions: ['.md'] })
+  register({ kind: 'html', label: 'html', priority: 5, detect: isHtmlText, fileExtensions: ['.html', '.htm'] })
+  register({ kind: 'json', label: 'json', priority: 7, detect: isJson, fileExtensions: ['.json'] })
+  register({ kind: KIND, label: KIND, priority: PRIORITY, detect: isTomlText, fileExtensions: EXTENSIONS })
+  if (DEFAULT) assert.equal(detect(DEFAULT), KIND)
+  for (const ext of EXTENSIONS) {
+    assert.equal(getByFileName(`File${ext.toUpperCase()}`)?.plugin.kind, KIND)
+    assert.equal(stripExtension(`File${ext}`), 'File')
+  }
+})
+```
+
 Content detection needs both signals, so a TOML file with only top-level keys (no `[section]`) or only `[[array]]` tables is not detected by content: pasted, it stays markdown. Opened as a `.toml` file it still gets the toml kind, by extension. The registration lines are the same four as § 7.6, with `toml` in place of `csv`.
 Text formats you invent (typical for a canvas doctype): make line 1 a header `%%<kind>` alone on the line, for example `%%board`. Use that one header check as both `detect` and `canUseCanvas`. The check MUST require the exact token: line 1 equal to `%%<kind>`, not merely starting with `%%`, so your detector never claims Mermaid comments (`%% note`) or other headers (`%%boardx`). Mermaid treats every `%%` line as a comment: since `489489e`, `isMermaidText` skips leading `%%` lines and blank lines, then requires a diagram keyword. Verified 2026-11-10: `%% note\nflowchart TD\n  A --> B` and `%%board\nflowchart TD\n  A --> B` are both mermaid, while `%%board\nsome notes` is not; `isBoardText` is `false` for `%% board` and `%%boardx`. Consequence: a `%%<kind>` document whose next non-comment line is a Mermaid diagram keyword is claimed by mermaid at priority 10 before your plugin is asked, unless your priority is above 10. Choose your format so its second line never starts with a Mermaid keyword, or take a free slot above 11 per the rules above; the board example uses 2 and its content is free text.
 
@@ -481,8 +557,18 @@ pnpm --filter @braisenly/ui build
 - `module-sidecar` has its own `package.json` and `pnpm-lock.yaml` and is not a workspace package (`pnpm-workspace.yaml` lists only `apps/*` and `design-system/*`), so the root install does not cover it. Without its install, six module-sidecar tests in `test:preview` fail with `@esbuild/win32-x64 could not be found`.
 - `@braisenly/ui` is consumed from its built `dist`; the root app has no pre-hook that builds it (the Dockerfile and `apps/tabbar-harness` run the same command). Without it, `pnpm typecheck` reports missing or stale `@braisenly/ui` types.
 - After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `0d678c5`). The install prints `Ignored build scripts: es5-ext, sharp`; that warning is harmless.
-- Before you change anything, record your starting commit for the host-diff gate (§ 7.7): `$base = git rev-parse HEAD`.
+- Before you change anything, record your starting commit for the host-diff gate (§ 7.7) in a file outside the repository, because agent shells keep no variables between tool calls: `git rev-parse HEAD | Set-Content "$env:TEMP\mde-plugin-base-<kind>.txt"`.
 - Cleanup of a throwaway worktree after `pnpm install`: `git worktree remove --force <path>` can fail with "Filename too long". Then run `[System.IO.Directory]::Delete('<path>', $true)` followed by `git worktree prune`.
+
+### 7.0a Which example to clone
+
+| Your format is… | Clone | Priority guidance | Sanctioned edits beyond the four registration lines |
+|---|---|---|---|
+| Plain text with a recognisable structure (rows, records) | CSV, § 7.1–7.6 | Free slot 1–4; below any built-in that also claims your content (json 7) | None |
+| Key/value configuration | TOML, § 5.3 | Free slot 1–4; two-signal detector | None |
+| Rendered by a remote service | PlantUML, § 7.9 | 12 or above when no built-in claims your header | `pnpm add -w` dependency lines; `.env.example` and `compose.dev.yml` lines for the server URL |
+| Canvas editor, no library | Board, § 7b | Free slot 1–4; exact `%%<kind>` header | None |
+| Canvas editor with an editor library | CodeMirror 6, § 7b | Free slot 1–4; exact `%%<kind>` header | `pnpm add -w` dependency lines |
 
 ### 7.1 Design decisions
 
@@ -805,20 +891,29 @@ Run § 7.0 first: `test:preview` includes module-sidecar tests that need its sep
 
 Run from the repository root in PowerShell, in this order (typecheck before lint, because lint output on code that does not compile is noise). Each command MUST exit 0.
 
-Plugin-scoped gates (run these while developing):
+Plugin-scoped gates (run these while developing). Replace `<kind>` with your kind and `<ext>` with one of your extensions without the dot; repeat the `bin/mde.mjs` check for each extension:
 
 ```powershell
 pnpm typecheck
 pnpm lint
 pnpm test:preview
-node --test --experimental-strip-types src/lib/document-types/plugins/csv-text.test.mjs src/lib/document-types/registry.test.mjs
+node --test --experimental-strip-types src/lib/document-types/plugins/<kind>-text.test.mjs src/lib/document-types/registry.test.mjs
 node --test --experimental-strip-types bin/mde-extensions.test.mjs
-Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
-Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
-git diff --stat $base -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
+Select-String -Path package.json -Pattern '<kind>-text.test.mjs' -Quiet
+Select-String -Path bin/mde.mjs -Pattern "'\.<ext>'" -Quiet
+git diff --stat (Get-Content "$env:TEMP\mde-plugin-base-<kind>.txt") -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
 ```
 
-The first `node --test` line runs only your test and the registry suite, for a fast loop. The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares your starting commit `$base` (recorded in § 7.0) with your working tree, so it covers committed and uncommitted changes. Do not diff against the merge-base with `development`: until the contract-v2 pull request merges, that range shows the contract's own host changes.
+Filled in for the csv example (`<kind>` = `csv`, `<ext>` = `csv`):
+
+```powershell
+node --test --experimental-strip-types src/lib/document-types/plugins/csv-text.test.mjs src/lib/document-types/registry.test.mjs
+Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
+Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
+git diff --stat (Get-Content "$env:TEMP\mde-plugin-base-csv.txt") -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
+```
+
+The first `node --test` line runs only your test and the registry suite, for a fast loop. The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares your starting commit (recorded in § 7.0 in `$env:TEMP\mde-plugin-base-<kind>.txt`) with your working tree, so it covers committed and uncommitted changes. Do not diff against the merge-base with `development`: until the contract-v2 pull request merges, that range shows the contract's own host changes. If the base file is lost, use `git diff --stat (git merge-base HEAD origin/development) -- <host files>`, but only after the contract pull request has merged.
 
 Merge gate: `pnpm test`. It runs three scripts in order:
 
@@ -828,12 +923,12 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 | `test:sidecar` | db-sidecar server, sidecar health, dev scripts, `src/lib/vite-plugin-mde-server.test.mjs` (the `/api/mde-open` body), **`bin/mde-extensions.test.mjs`** (CLI parity) | Partly environment-dependent; the parity test is not |
 | `test:preview` | React preview tests, `react-text.test.mjs`, `registry.test.mjs`, the canonical fixtures, **your `<kind>-text.test.mjs`** | Pure Node |
 
-- [ ] Outside the plugin's own files, exactly four lines changed (the barrel import, the barrel `register(csvPlugin)`, the `'.csv'` entry in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the test path in `package.json` `test:preview`), except for these sanctioned additions, only when needed: `package.json` `dependencies` plus `pnpm-lock.yaml` when a runtime dependency is added (§ 7.8), and one line each in `.env.example` and `compose.dev.yml` per server-URL key (§ 7.9). Nothing else.
+- [ ] Outside the plugin's own files, exactly four lines changed (the barrel `import { <kind>Plugin } from './plugins/<kind>'`, the barrel `register(<kind>Plugin)`, one `'.<ext>'` entry per extension in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the `<kind>-text.test.mjs` path in `package.json` `test:preview`; for csv: `csvPlugin`, `'.csv'`, `csv-text.test.mjs`), except for these sanctioned additions, only when needed: `package.json` `dependencies` plus `pnpm-lock.yaml` when a runtime dependency is added (§ 7.8), and one line each in `.env.example` and `compose.dev.yml` per server-URL key (§ 7.9), plus that key's line in the main checkout's gitignored `.env` (outside the worktree; required before the § 7.10 restore). Nothing else.
 - [ ] `pnpm typecheck` passes.
 - [ ] `pnpm lint` passes with zero warnings.
-- [ ] `pnpm test:preview` passes, including the csv test.
+- [ ] `pnpm test:preview` passes, including your `<kind>-text.test.mjs`.
 - [ ] The CLI parity test passes.
-- [ ] Both `Select-String` lines print `True`.
+- [ ] Every `Select-String` line prints `True`.
 - [ ] The `git diff` command prints nothing: the host and the contract are unchanged.
 - [ ] Merge gate: `pnpm test` passes.
 - Acceptance rule: every plugin-scoped gate above MUST be green. Full `pnpm test` MUST be green before merge. A failure in `test:persistence` or `test:sidecar` that comes only from the environment (for example a sidecar or database not running) is reported with its evidence (command, exit code, failing test name and error) and resolved by the merging lead. It is never fixed by editing host files.
@@ -921,40 +1016,42 @@ services:
       VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}
 ```
 
-Why the main checkout's `.env` matters: compose fills `environment:` from the `.env` of the checkout it runs in. When the key is missing there, compose warns and injects an empty string. Vite gives variables already in the process environment priority over `.env` files (`vite.config.ts` also merges `{ ...loadEnv(...), ...process.env }`), so that empty value wins over the value the image copied from `.env`. The renderer then shows "Set VITE_PLANTUML_SERVER_URL". This is why the restored container (§ 7.10) needs the key in the main checkout's `.env` too.
+Why the main checkout's `.env` matters: compose fills `environment:` from the `.env` of the checkout it runs in. When the key is missing there, compose warns and injects an empty string. Vite's own rule: "environment variables that already exist when Vite is executed have the highest priority and will not be overwritten by `.env` files" (https://vite.dev/guide/env-and-mode, checked 2026-11-10), so that empty value wins over the value the image copied from `.env`. The renderer then shows "Set VITE_PLANTUML_SERVER_URL". This is why the restored container (§ 7.10) needs the key in the main checkout's `.env` too.
 
 ### 7.10 Live check from a worktree
 
-> **Edit → rebuild → verify.** The container has no source mounts, and the command below runs no watch session. After ANY edit, re-run the compose command, then verify that the served file contains your change, for example `curl.exe -sk https://adagio.local:5250/src/<path> | Select-String '<new text>'`. Freeze the served checkout for the whole run: nobody else edits it.
+> **Edit → rebuild → verify.** The container has no source mounts, and the command below runs no watch session. After ANY edit, re-run the compose command, then verify that the served file contains your change, for example `curl.exe -sk https://adagio.local:5250/src/<path> | Select-String '<a string literal you added>'`. Vite serves transformed modules, so grep for a string literal from your change, not for a type annotation or an import line that the transform rewrites. Freeze the served checkout for the whole run: nobody else edits it.
 
-Proved on 2026-11-10: the sequence below brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200. Replace `<worktree>` with your worktree path. The main checkout is `C:\Users\me\dev\mdeditor`.
+Every command below is self-contained: agent shells keep no variables between tool calls, so each `docker compose` command names the project with `-p mdeditor` instead of relying on `$env:COMPOSE_PROJECT_NAME`. Replace `<worktree>` with your worktree path. The main checkout is `C:\Users\me\dev\mdeditor`.
+
+**1. Pre-check.** Record which checkout the container serves now (the restore target is always the main checkout, whatever this prints), and confirm the project and its sidecars are up:
+
+```powershell
+docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
+docker compose ls
+docker ps --filter name=mdeditor- --format '{{.Names}} {{.Status}}'
+```
+
+`docker compose ls` MUST show a project named `mdeditor`. `docker ps` MUST show `mdeditor-frontend-dev-1` and, each `(healthy)`, `mdeditor-url-sidecar-1`, `mdeditor-db-sidecar-1` and `mdeditor-module-sidecar-1`. Recreating the frontend briefly takes down `https://adagio.local:5250`, which the user may be using. An autonomous agent posts this pre-check output in its run log or report before recreating the container, and then proceeds; it does not stall waiting for a reply.
+
+**2. Swap to the worktree.** Proved on 2026-11-10: this brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200.
 
 ```powershell
 Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # FIRST: overwrites; then add your VITE_* key. Gitignored: git check-ignore .env
-Set-Location <worktree>
-$env:COMPOSE_PROJECT_NAME = 'mdeditor'
-docker compose -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
-docker inspect mdeditor-frontend-dev-1 --format '{{json .Config.Labels}}' | ConvertFrom-Json | ForEach-Object { $_.'com.docker.compose.project.working_dir' }
+Set-Location <worktree>; docker compose -p mdeditor -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
+docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
 
 The last command MUST print the worktree path. If it prints the main checkout, the container is not serving your code.
 
-Pre-check, before the compose command. First record which checkout the container currently serves; the restore target is always the main checkout `C:\Users\me\dev\mdeditor`, whatever this prints:
+**3. Restore, always to the main checkout.** Add any new `VITE_*` key to `C:\Users\me\dev\mdeditor\.env` first, then:
 
 ```powershell
+Set-Location C:\Users\me\dev\mdeditor; docker compose -p mdeditor -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
 docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
 
-Then:
-
-```powershell
-docker compose ls
-docker ps --filter name=mdeditor-frontend-dev-1 --format '{{.Names}} {{.Status}}'
-```
-
-`docker compose ls` MUST show a project named `mdeditor`, and `docker ps` MUST show `mdeditor-frontend-dev-1`. Recreating that container briefly takes down `https://adagio.local:5250`, which the user may be using: tell the user before you run the compose command.
-Restore after the check, always to the main checkout: run the same `docker compose … up` command from `C:\Users\me\dev\mdeditor` with `$env:COMPOSE_PROJECT_NAME = 'mdeditor'`, then rerun the `docker inspect` line and confirm it prints the main checkout path.
-
+The last command MUST print `C:\Users\me\dev\mdeditor`.
 Rules:
 
 - The sidecars and the SQLite database are shared with the user's real data. The document count is the number of open tabs, shown as the "Open" group's count in the tab rail (`Tabs.RailGroup label="Open" meta={String(tabs.length)}` in the host). Record it before the check, create only test documents, delete them afterwards, and confirm the count is back to its starting value.
@@ -1081,7 +1178,7 @@ Verified 2026-11-10 in a clean `git archive e2f260c` copy after `pnpm add -w cod
 
 Dependency line: `pnpm add -w codemirror` (adds `"codemirror": "^6.0.2"` to `package.json` `dependencies` and updates `pnpm-lock.yaml`). Priority 1 is a free slot below every built-in (rule 3 of § 5.3); line 1 is exactly `%%cm6` (the header rule in § 5.3).
 
-````ts
+```ts
 // src/lib/document-types/plugins/cm6-text.ts
 /** CM6 documents start with a line that is exactly `%%cm6`. Host-free. */
 export function isCm6Text(text: string): boolean {
@@ -1089,7 +1186,7 @@ export function isCm6Text(text: string): boolean {
 }
 ```
 
-````tsx
+```tsx
 // src/components/markdown/Cm6Surface.tsx
 import { useEffect, useRef } from 'react'
 import { EditorView, basicSetup } from 'codemirror'
@@ -1142,7 +1239,7 @@ export default function Cm6Surface({ content, onContentChange }: RendererProps) 
 }
 ```
 
-````ts
+```ts
 // src/lib/document-types/plugins/cm6.ts
 import { lazy, Suspense, createElement } from 'react'
 import { FileCode } from 'lucide-react'
@@ -1170,7 +1267,7 @@ Test: `src/lib/document-types/plugins/cm6-text.test.mjs` is the § 8 template wi
 
 Registration lines:
 
-````ts
+```ts
 // src/lib/document-types/index.ts
 import { cm6Plugin } from './plugins/cm6'
 register(cm6Plugin)
@@ -1180,6 +1277,7 @@ register(cm6Plugin)
 - `package.json`, end of `test:preview`: ` src/lib/document-types/plugins/cm6-text.test.mjs`
 
 How it maps to the rules above: the editor is created once in a mount effect and destroyed in its cleanup (rule 5); `onContentChange` is read through `onChangeRef`, which a separate effect updates (rule 5); the content effect sets `lastEmittedRef` before `view.dispatch` and returns early when `content` equals it (rule 3); no state is set in an effect and no ref is read during render.
+
 ---
 
 ## 8. Conformance test template
