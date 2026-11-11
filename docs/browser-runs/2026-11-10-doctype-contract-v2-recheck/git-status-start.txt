@@ -1,0 +1,2 @@
+ M docs/document-type-plugin-api.md
+?? docs/browser-runs/2026-11-10-doctype-contract-v2/
