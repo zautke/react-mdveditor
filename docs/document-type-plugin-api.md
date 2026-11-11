@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**. Code at `fix/doctype-plugin-hardening` @ `489489e` (2026-11-10); later commits are spec-only (HEAD may be newer). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change docs only. Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
@@ -389,10 +389,16 @@ Apply these rules in order:
 2. Worked case for a JSON-shaped format (your content is a JSON object with a marker key, like excalidraw). json (7) accepts all your content, and excalidraw (9) may too if your marker overlaps. You are more specific than both, so you MUST be above 7, and above 9 if excalidraw's detector also claims you. Slots 8–11 are taken, so use 12 or higher.
 3. Every new plugin is above markdown (0): priority MUST be at least 1.
 4. Pick a free slot satisfying rules 1–3. Free slots are stated relative to the built-ins only: 1–4, and 12 and above. The examples in this document (csv 3, board 2, toml 4, cm6 1, plantuml 12) are not installed; if one of them, or any other plugin, already occupies your slot, take the next free one. If none exists, the detectors overlap too much; tighten your detector. Priority also sets your position in the new-tab menu (§ 2.2), so a high slot puts you near the top; that is acceptable and not a reason to pick a lower slot.
-5. Weak signals. If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Do not remove `.toml`, `.csv` or any other entry from the host's generic picker list (G7) when you add such a plugin.
+5. Weak signals (worked example: § 5.4). If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Do not remove `.toml`, `.csv` or any other entry from the host's generic picker list (G7) when you add such a plugin.
 6. Obligation: your test file MUST pass the § 8 tests `'negatives: one sample per built-in kind'` and `'positive: own defaultContent is non-empty and detected'`, and the other four tests of the template.
 
-Worked TOML example for rule 5. TOML `[section]` headers resemble Markdown task items `- [x] task` and reference links `[id]: https://example.com`, so one signal is not enough. Priority 4: TOML is more specific than markdown (0) and overlaps no other built-in, so any free slot 1–4 works; this example takes 4.
+Text formats you invent (typical for a canvas doctype): make line 1 a header `%%<kind>` alone on the line, for example `%%board`. Use that one header check as both `detect` and `canUseCanvas`. The check MUST require the exact token: line 1 equal to `%%<kind>`, not merely starting with `%%`, so your detector never claims Mermaid comments (`%% note`) or other headers (`%%boardx`). Mermaid treats every `%%` line as a comment: since `489489e`, `isMermaidText` skips leading `%%` lines and blank lines, then requires a diagram keyword. Verified 2026-11-10: `%% note\nflowchart TD\n  A --> B` and `%%board\nflowchart TD\n  A --> B` are both mermaid, while `%%board\nsome notes` is not; `isBoardText` is `false` for `%% board` and `%%boardx`. Consequence: a `%%<kind>` document whose next non-comment line is a Mermaid diagram keyword is claimed by mermaid at priority 10 before your plugin is asked, unless your priority is above 10. Choose your format so its second line never starts with a Mermaid keyword, or take a free slot above 11 per the rules above; the board example uses 2 and its content is free text.
+
+### 5.4 Worked example: TOML (rule 5)
+
+A complete second example, in the same order as csv in § 7: detector, renderer, plugin, test, registration. TOML `[section]` headers resemble Markdown task items `- [x] task` and reference links `[id]: https://example.com`, so one signal is not enough. Priority 4: TOML is more specific than markdown (0) and overlaps no other built-in, so any free slot 1–4 works; this example takes 4.
+
+**Detector**
 
 ```ts
 // src/lib/document-types/plugins/toml-text.ts
@@ -406,7 +412,7 @@ export function isTomlText(text: string): boolean {
 }
 ```
 
-The rest of the TOML plugin follows the csv shape (§ 7.3, § 7.4) with a plain `<pre>` renderer:
+**Renderer** (the csv shape of § 7.3, with a plain `<pre>`)
 
 ```tsx
 // src/components/markdown/TomlPreview.tsx
@@ -416,6 +422,8 @@ export default function TomlPreview({ content }: RendererProps) {
   return <pre style={{ padding: '1rem', margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>{content}</pre>
 }
 ```
+
+**Plugin**
 
 ```ts
 // src/lib/document-types/plugins/toml.ts
@@ -440,7 +448,7 @@ export const tomlPlugin: DocumentTypePlugin = {
 }
 ```
 
-The filled § 8 test for TOML, `src/lib/document-types/plugins/toml-text.test.mjs` (verified 2026-11-11: `node --test` 6/6 pass):
+**Test**: the filled § 8 template, `src/lib/document-types/plugins/toml-text.test.mjs` (verified 2026-11-11 with the detector, renderer and plugin above: `pnpm typecheck`, `pnpm lint` and `node --test` all pass).
 
 ```js
 import assert from 'node:assert/strict'
@@ -516,8 +524,9 @@ test('registry: wins for its own content and owns its extensions', () => {
 })
 ```
 
-Content detection needs both signals, so a TOML file with only top-level keys (no `[section]`) or only `[[array]]` tables is not detected by content: pasted, it stays markdown. Opened as a `.toml` file it still gets the toml kind, by extension. The registration lines are the same four as § 7.6, with `toml` in place of `csv`.
-Text formats you invent (typical for a canvas doctype): make line 1 a header `%%<kind>` alone on the line, for example `%%board`. Use that one header check as both `detect` and `canUseCanvas`. The check MUST require the exact token: line 1 equal to `%%<kind>`, not merely starting with `%%`, so your detector never claims Mermaid comments (`%% note`) or other headers (`%%boardx`). Mermaid treats every `%%` line as a comment: since `489489e`, `isMermaidText` skips leading `%%` lines and blank lines, then requires a diagram keyword. Verified 2026-11-10: `%% note\nflowchart TD\n  A --> B` and `%%board\nflowchart TD\n  A --> B` are both mermaid, while `%%board\nsome notes` is not; `isBoardText` is `false` for `%% board` and `%%boardx`. Consequence: a `%%<kind>` document whose next non-comment line is a Mermaid diagram keyword is claimed by mermaid at priority 10 before your plugin is asked, unless your priority is above 10. Choose your format so its second line never starts with a Mermaid keyword, or take a free slot above 11 per the rules above; the board example uses 2 and its content is free text.
+Content detection needs both signals, so a TOML file with only top-level keys (no `[section]`) or only `[[array]]` tables is not detected by content: pasted, it stays markdown. Opened as a `.toml` file it still gets the toml kind, by extension. **Registration lines** (§ 7.6): `import { tomlPlugin } from './plugins/toml'` and `register(tomlPlugin)` in the barrel, `'.toml',` at the end of `SUPPORTED_EXTENSIONS` in `bin/mde.mjs`, and ` src/lib/document-types/plugins/toml-text.test.mjs` at the end of `test:preview`.
+
+
 
 ---
 
@@ -874,7 +883,7 @@ Four lines, plus one more `bin/mde.mjs` entry per additional extension (csv has 
    register(csvPlugin)
    ```
 
-3. `bin/mde.mjs`, inside the `SUPPORTED_EXTENSIONS` array:
+3. `bin/mde.mjs`, as the last entry of the `SUPPORTED_EXTENSIONS` array (append it after the current last entry):
 
    ```js
      '.csv',
@@ -928,7 +937,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 
 - [ ] Outside the plugin's own files, exactly four lines changed, plus one more `bin/mde.mjs` entry per additional extension (the barrel `import { <kind>Plugin } from './plugins/<kind>'`, the barrel `register(<kind>Plugin)`, one `'.<ext>'` entry per extension in `bin/mde.mjs` `SUPPORTED_EXTENSIONS`, and the `<kind>-text.test.mjs` path in `package.json` `test:preview`; for csv: `csvPlugin`, `'.csv'`, `csv-text.test.mjs`), except for these sanctioned additions, only when needed: `package.json` `dependencies` plus `pnpm-lock.yaml` when a runtime dependency is added (§ 7.8), and one line each in `.env.example` and `compose.dev.yml` per server-URL key (§ 7.9), plus that key's line in the main checkout's gitignored `.env` (outside the worktree; required before the § 7.10 restore). Nothing else.
 - [ ] `pnpm typecheck` passes.
-- [ ] `pnpm lint` passes with zero warnings.
+- [ ] `pnpm lint` passes with zero warnings (the script already passes `--max-warnings 0`).
 - [ ] `pnpm test:preview` passes, including your `<kind>-text.test.mjs`.
 - [ ] The CLI parity test passes.
 - [ ] Every `Select-String` line prints `True`.
@@ -936,6 +945,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 - [ ] Merge gate: `pnpm test` passes.
 - Acceptance rule: every plugin-scoped gate above MUST be green. Full `pnpm test` MUST be green before merge. A failure in `test:persistence` or `test:sidecar` that comes only from the environment (for example a sidecar or database not running) is reported with its evidence (command, exit code, failing test name and error) and resolved by the merging lead. It is never fixed by editing host files.
 - [ ] Live, per § 7.10 and `docs/protocols/RELEASE_PROTOCOL.md`: the app at `https://adagio.local:5250` shows "New CSV Table"; the new tab renders a table; dropping `Sales.csv` opens a csv tab titled `Sales`; the chip reads `CSV`; Ctrl+K lists it under "Data & web"; the console shows no `[DocumentTypeRegistry]` warning and no new error.
+  Open the test file with the Upload button (the OS file picker) or with `node bin/mde.mjs <file>`; both are click/type-compatible. Drag-and-drop needs the OS-drag technique in kb `projects/mdeditor/protocols/mdeditor-web-app-browser-automation-protocol` and is optional.
 
 ### 7.8 Adding a runtime dependency
 
@@ -1025,12 +1035,12 @@ Why the main checkout's `.env` matters: compose fills `environment:` from the `.
 
 Run in this order. `<worktree>` is your worktree path.
 
-1. Dependencies: `pnpm -C <worktree> add -w plantuml-encoder` and `pnpm -C <worktree> add -w -D @types/plantuml-encoder`.
-2. Config: add `VITE_PLANTUML_SERVER_URL=` to `<worktree>\.env.example`, and the `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` line to `frontend-dev.environment` in `<worktree>\compose.dev.yml` (YAML above).
+1. Dependencies: `pnpm -C "<worktree>" add -w plantuml-encoder` and `pnpm -C "<worktree>" add -w -D @types/plantuml-encoder`.
+2. Config: add `VITE_PLANTUML_SERVER_URL=` to `"<worktree>\.env.example"`, and the `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` line to `frontend-dev.environment` in `"<worktree>\compose.dev.yml"` (YAML above).
 3. Pre-check: § 7.10 step 1.
-4. `.env`: copy `C:\Users\me\dev\mdeditor\.env` to `<worktree>\.env` first (it overwrites), then add `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` to `<worktree>\.env` and to `C:\Users\me\dev\mdeditor\.env`.
+4. `.env`: copy `C:\Users\me\dev\mdeditor\.env` to `"<worktree>\.env"` first (it overwrites), then add `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` to `"<worktree>\.env"` and to `C:\Users\me\dev\mdeditor\.env`.
 5. Swap and rebuild: § 7.10 step 2.
-6. Verify the served renderer contains the URL: `curl.exe -sk https://adagio.local:5250/src/components/markdown/PlantUmlPreview.tsx | Select-String 'plantuml.com'` MUST match. If it does not, the value did not reach the container (see "Why the main checkout's `.env` matters" above).
+6. Verify the served renderer contains the URL. Vite dev inlines `import.meta.env.VITE_*` values into the modules it serves, so the URL literal appears in the transformed file: `curl.exe -sk https://adagio.local:5250/src/components/markdown/PlantUmlPreview.tsx | Select-String 'plantuml.com'` MUST match. If it does not, the value did not reach the container (see "Why the main checkout's `.env` matters" above).
 7. Live check per `docs/protocols/RELEASE_PROTOCOL.md`: create a PlantUML tab and confirm the diagram renders; the console gate applies (a failed image load is a server or network fault).
 8. Restore: § 7.10 step 3.
 9. After the restore, open the PlantUML tab again and confirm it still renders. It does only because the main checkout `.env` has the key.
@@ -1054,9 +1064,9 @@ docker ps --filter name=mdeditor- --format '{{.Names}} {{.Status}}'
 **2. Swap to the worktree.** Proved on 2026-11-10: this brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200.
 
 ```powershell
-Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # FIRST: overwrites; then add your VITE_* key
-git -C <worktree> check-ignore .env   # MUST print .env (gitignored)
-Set-Location <worktree>; docker compose -p mdeditor -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
+Copy-Item "C:\Users\me\dev\mdeditor\.env" "<worktree>\.env"   # FIRST: this overwrites the worktree .env; add your VITE_* key AFTER it
+git -C "<worktree>" check-ignore .env   # MUST print .env (gitignored)
+Set-Location "<worktree>"; docker compose -p mdeditor -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
 docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
 ```
 
@@ -1072,7 +1082,8 @@ docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.doc
 The last command MUST print `C:\Users\me\dev\mdeditor`.
 Rules:
 
-- The sidecars and the SQLite database are shared with the user's real data. The document count is the number of open tabs, shown as the "Open" group's count in the tab rail (`Tabs.RailGroup label="Open" meta={String(tabs.length)}` in the host). Record it before the check, create only test documents, delete them afterwards, and confirm the count is back to its starting value.
+- The sidecars and the SQLite database are shared with the user's real data. The document count is the number of open tabs, shown as the "Open" group's count in the tab rail (`Tabs.RailGroup label="Open" meta={String(tabs.length)}` in the host). Record it before the check and create only test documents. Cleanup: keep an allow-list of the test documents' ids as you create them, close exactly those tabs, and confirm the count is back to its starting value. Never close a tab that is not on the list.
+- Close every browser tab your run opened, and verify each by its URL before closing. A QA tab left in the user's window wakes later and replays stale state into the shared database (field evidence 2026-11-11: such a tab resurrected 15 deleted test documents).
 - Never run plain `pnpm docker:dev` from a worktree. Compose names the project after the folder, so it starts a second project that collides with the running one on port 5250.
 - How code reaches the container. `compose.dev.yml` declares no bind mount for the source: the only volume is the TLS directory at `/certs` (checked with `docker inspect mdeditor-frontend-dev-1` and `compose.dev.yml` lines 69–73). `--build` copies the checkout into the image. The `develop.watch` rules (lines 74–104) sync `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` into the container, where Vite hot-reloads them, and rebuild on `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile`, but only while a `--watch` session runs for this project. The command above runs without `--watch`, so re-run it after an edit unless you know a watch session is syncing from your worktree. Changes to `.env` or the compose files always need the command re-run. `bin/mde.mjs` runs on the host, so a `bin/` change needs no rebuild and applies on the next `mde` run.
 - Worktree freeze. While port 5250 serves your worktree, treat the worktree as frozen for everyone except the person running the live check: no other agent or process creates or edits files in it. If a watch session syncs from it, any such edit appears in the user's app at once. Verify code blocks in a scratch copy instead.
