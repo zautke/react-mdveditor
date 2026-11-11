@@ -440,6 +440,7 @@ export const tomlPlugin: DocumentTypePlugin = {
 ```
 
 Content detection needs both signals, so a TOML file with only top-level keys (no `[section]`) or only `[[array]]` tables is not detected by content: pasted, it stays markdown. Opened as a `.toml` file it still gets the toml kind, by extension. The registration lines are the same four as § 7.6, with `toml` in place of `csv`.
+Text formats you invent (typical for a canvas doctype): make line 1 a header `%%<kind>` alone on the line, for example `%%board`. Use that one header check as both `detect` and `canUseCanvas`. The check MUST require the exact token: line 1 equal to `%%<kind>`, not merely starting with `%%`. Mermaid also uses `%%` for comments. Verified 2026-11-10: `isMermaidText` returns `false` for `%% note\nflowchart TD\n  A --> B`, because its header test needs a diagram keyword on the first non-empty line, and `isBoardText` returns `false` for `%% board` and `%%boardx`. So an exact `%%<kind>` header claims neither mermaid text nor other `%%` headers. Pick its priority from a free slot per the rules above; the board example uses 2.
 Documents restored from storage keep their stored kind (G8 never re-detects), so `.toml` tabs opened before the plugin existed stay markdown. Reopen the file to get the new kind.
 
 ---
@@ -479,7 +480,9 @@ pnpm --filter @braisenly/ui build
 
 - `module-sidecar` has its own `package.json` and `pnpm-lock.yaml` and is not a workspace package (`pnpm-workspace.yaml` lists only `apps/*` and `design-system/*`), so the root install does not cover it. Without its install, six module-sidecar tests in `test:preview` fail with `@esbuild/win32-x64 could not be found`.
 - `@braisenly/ui` is consumed from its built `dist`; the root app has no pre-hook that builds it (the Dockerfile and `apps/tabbar-harness` run the same command). Without it, `pnpm typecheck` reports missing or stale `@braisenly/ui` types.
-- After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `1b22d7a`).
+- After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `0d678c5`). The install prints `Ignored build scripts: es5-ext, sharp`; that warning is harmless.
+- Before you change anything, record your starting commit for the host-diff gate (§ 7.7): `$base = git rev-parse HEAD`.
+- Cleanup of a throwaway worktree after `pnpm install`: `git worktree remove --force <path>` can fail with "Filename too long". Then run `[System.IO.Directory]::Delete('<path>', $true)` followed by `git worktree prune`.
 
 ### 7.1 Design decisions
 
@@ -714,6 +717,7 @@ test('negatives: one sample per built-in kind', () => {
     url: 'https://example.com/article',
     markdownTask: '- [x] task',
     markdownRefLink: '[id]: https://example.com',
+    mermaidComment: '%% note\nflowchart TD',
   }
   for (const [name, text] of Object.entries(samples)) {
     assert.equal(isCsvText(text), false, name)
@@ -809,10 +813,10 @@ node --test --experimental-strip-types src/lib/document-types/plugins/csv-text.t
 node --test --experimental-strip-types bin/mde-extensions.test.mjs
 Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
 Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
-git diff --stat (git merge-base development HEAD) -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
+git diff --stat $base -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
 ```
 
-The first `node --test` line runs only your test and the registry suite, for a fast loop. The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares the branch point with your working tree, so it covers committed and uncommitted changes.
+The first `node --test` line runs only your test and the registry suite, for a fast loop. The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares your starting commit `$base` (recorded in § 7.0) with your working tree, so it covers committed and uncommitted changes. Do not diff against the merge-base with `development`: until the contract-v2 pull request merges, that range shows the contract's own host changes.
 
 Merge gate: `pnpm test`. It runs three scripts in order:
 
@@ -837,7 +841,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 
 The csv example needs none. If your renderer needs a package:
 
-1. `pnpm add <pkg>` from the repository root. This changes `package.json` `dependencies` and `pnpm-lock.yaml`. Never use npm or yarn. If the package ships no types, also `pnpm add -D @types/<pkg>` when it exists.
+1. `pnpm add -w <pkg>` from the repository root. The root is a pnpm workspace, so plain `pnpm add` fails with `ERR_PNPM_ADDING_TO_ROOT`. This changes `package.json` `dependencies` and `pnpm-lock.yaml`. Never use npm or yarn. If the package ships no types, also `pnpm add -w -D @types/<pkg>` when it exists.
 2. Import the package, and any CSS it needs (for example `import '<pkg>/dist/style.css'`), only from the renderer component, and load that component through `React.lazy` in `plugins/<kind>.ts` (§ 2.4). The plugin file and the `<kind>-text.ts` detector MUST NOT import the package or its CSS, so the main bundle and the Node tests stay free of it.
 3. Rebuild the dev container before the live check with the compose command in § 7.10 (it uses `--build`). A watch session started with `pnpm docker:dev` from the main checkout also rebuilds on a `package.json` or `pnpm-lock.yaml` change, through the `develop.watch` rules in `compose.dev.yml`. Wait until the container is healthy and the app loads.
 
@@ -852,7 +856,11 @@ The repository sets no Content-Security-Policy (no header or meta tag in `index.
 - Live check value: put `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` in the gitignored `.env` of the checkout that runs the container (§ 7.10). Use `https`: the dev origin is `https://adagio.local:5250`, and an `http` image would be blocked as mixed content. This sends the test diagrams to the public server; use only non-confidential test text. Running a self-hosted server is an operator task outside this drop-in contract.
 - Console gate: a failed image load from the server is a server or network fault, not a plugin defect. The live check requires a reachable server; if it is unreachable, fix that and rerun the check.
 
-PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Browser build: the package's `browser` field maps `index.js` to `browser-index.js`, which loads a prebundled `dist/plantuml-encoder.js` (pako deflate); only the Node entry uses `zlib`. Vite honours the `browser` field for client code, so no Node polyfill is needed (read from the published 1.4.0 sources on 2026-11-10; not yet executed in this app). Priority 12: no built-in claims `@startuml`, and 12 is the first free slot above the built-ins. Each example in this document is standalone; if a slot is already taken in your tree, pick the next free one per § 5.3. Tests: the § 8 template applies with `KIND = 'plantuml'`, `PRIORITY = 12`, `EXTENSIONS = ['.puml']` and the default below; the same four registration lines apply, plus the two env lines.
+PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Browser build: the package's `browser` field maps `index.js` to `browser-index.js`, which loads a prebundled `dist/plantuml-encoder.js` (pako deflate); only the Node entry uses `zlib`. Vite honours the `browser` field for client code, so no Node polyfill is needed. Status, 2026-11-10 at `0d678c5`: an agent built this plugin from this document alone. All plugin gates passed; `pnpm build` produced a 53 kB `PlantUmlPreview` chunk with no Node markers (no `Buffer`, `require` or `node:`), so no polyfill is needed; and the Node and browser encoders gave identical output. The live render still needs § 7.10.
+
+**Set `VITE_PLANTUML_SERVER_URL` before you build. Vite inlines the value at build time; when it is unset, the build constant-folds the `<img>` branch away and the tab only ever shows the "Set VITE_PLANTUML_SERVER_URL" message.**
+
+`pnpm build` is the build gate. `vite preview` is optional: it needs `MDE_DB_PROXY_ORIGIN` set and a db-sidecar answering its health check, because `vite.config.ts` (lines 74–80) throws without the variable and waits for the sidecar. Install with `pnpm add -w plantuml-encoder` and `pnpm add -w -D @types/plantuml-encoder`. Priority 12: no built-in claims `@startuml`, and 12 is the first free slot above the built-ins. Each example in this document is standalone; if a slot is already taken in your tree, pick the next free one per § 5.3. Tests: the § 8 template applies with `KIND = 'plantuml'`, `EXTENSIONS = ['.puml']`, and two values you MUST edit before running it: `PRIORITY = 12` and `DEFAULT` set to the plugin's `defaultContent` below (the template defaults are 1 and `''`, which fail); the same four registration lines apply, plus the two env lines.
 
 ```ts
 // src/lib/document-types/plugins/plantuml-text.ts
@@ -895,7 +903,7 @@ export const plantumlPlugin: DocumentTypePlugin = {
 }
 ```
 
-Extra lines for this plugin: `VITE_PLANTUML_SERVER_URL=` in `.env.example` and `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` under `frontend-dev.environment` in `compose.dev.yml`.
+Extra lines for this plugin, needed only for the live render (the gates pass without them): `VITE_PLANTUML_SERVER_URL=` in `.env.example` and `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` under `frontend-dev.environment` in `compose.dev.yml`.
 
 ### 7.10 Live check from a worktree
 
@@ -945,9 +953,10 @@ Rules every canvas renderer MUST follow:
 
 1. `content` is the source of truth. Render from it; do not copy it into local state.
 2. Emit the full replacement text with `onContentChange?.(next)` on every change. Do not debounce: the host debounces persistence by 500 ms. Debounce only if serialising is expensive, and then flush on unmount.
-3. If your editor library is uncontrolled (it takes initial data once), follow `ExcalidrawSurface.tsx`: keep the last text you emitted in a ref; in `onChange`, skip emitting when the new text equals the ref; in an effect, when `content` differs from the ref, push it into the library through its imperative API and update the ref. Never call `setState` inside that effect and never read the ref during render (the lint rules `react-hooks/set-state-in-effect` and `react-hooks/refs` reject both).
-4. Canvas libraries usually ship a stylesheet. Import it only from the lazy renderer component (as `ExcalidrawSurface.tsx` does with Excalidraw), never from `plugins/<kind>.ts`, so the CSS loads with the renderer chunk.
-5. No `documentId` handling is needed. The host renders each document in its own panel (`<Tabs.Panel key={doc.id} keepMounted={false}>`), so a mounted renderer never receives another document; switching tabs unmounts it. Consequence: anything not emitted through `onContentChange` is lost on a tab switch.
+3. If your editor library is uncontrolled (it takes initial data once), follow `ExcalidrawSurface.tsx`: keep the last text you emitted in a ref; in `onChange`, skip emitting when the new text equals the ref; in an effect, when `content` differs from the ref, first set the ref to `content`, then push it into the library through its imperative API. Setting the ref first stops a synchronous change listener from echoing the load back through `onContentChange`. Never call `setState` inside that effect and never read the ref during render (the lint rules `react-hooks/set-state-in-effect` and `react-hooks/refs` reject both).
+4. Canvas libraries usually ship a stylesheet. Import it only from the lazy renderer component (as `ExcalidrawSurface.tsx` does with Excalidraw), never from `plugins/<kind>.ts`, so the CSS loads with the renderer chunk. Libraries that inject their own CSS at runtime (CodeMirror 6) need no CSS import.
+5. Vanilla, non-React libraries (CodeMirror 6 `EditorView`, verified 2026-11-10 with a real build): create the instance in a mount effect and keep it in a ref, or in `useState` set inside that effect (both pass react-hooks v7 lint); destroy it in the effect's cleanup. Give that effect only `documentId` as a dependency (rule 6 means it never changes while mounted, so the instance is created once). Do not put `onContentChange` in its dependencies: keep the callback in a ref that a separate effect updates, and call it through that ref from the library's change listener.
+6. No `documentId` handling is needed. The host renders each document in its own panel (`<Tabs.Panel key={doc.id} keepMounted={false}>`), so a mounted renderer never receives another document; switching tabs unmounts it. Consequence: anything not emitted through `onContentChange` is lost on a tab switch.
 
 Uncontrolled-library pattern (rule 3), adapted from `src/components/markdown/ExcalidrawSurface.tsx` lines 17–28 and 52–65. `EditorApi` and `LibraryEditor` stand for your library's imperative handle and component.
 
@@ -972,8 +981,8 @@ export default function UncontrolledSurface({ content, onContentChange }: Render
   useEffect(() => {
     if (!api) return
     if (lastEmittedRef.current === content) return // our own echo, or nothing new
+    lastEmittedRef.current = content // set first: a synchronous change listener must not echo
     api.load(content) // external change: push through the imperative API, no setState
-    lastEmittedRef.current = content
   }, [api, content])
 
   return (
@@ -992,7 +1001,7 @@ export default function UncontrolledSurface({ content, onContentChange }: Render
 
 #### Board example files
 
-The board example, in three files: host-free detector, controlled renderer, plugin.
+The board example, in three files: host-free detector, controlled renderer, plugin. It uses the `%%<kind>` header rule from § 5.3: line 1 is exactly `%%board`, and `isBoardText` serves as both `detect` and `canUseCanvas`.
 
 ```ts
 // src/lib/document-types/plugins/board-text.ts
@@ -1049,7 +1058,7 @@ export const boardPlugin: DocumentTypePlugin = {
 
 ## 8. Conformance test template
 
-Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`. Replace `<kind>` with your lowercase kind (it is also the file-name stem: `toml`, `toml-text.ts`) and `<Kind>` with the PascalCase form used in the detector name (`isTomlText`). Paths and names are case-sensitive on Linux and in CI, so match the files exactly. Then fill the `TODO` values and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
+Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`. Replace `<kind>` with your lowercase kind (it is also the file-name stem: `toml`, `toml-text.ts`) and `<Kind>` with the PascalCase form used in the detector name. `is<Kind>Text` MUST equal the exported detector's name exactly: `isTomlText`, and for PlantUML `isPlantUmlText`, not `isPlantumlText`. Paths and names are case-sensitive on Linux and in CI, so match the files exactly. Then fill the `TODO` values, always including `PRIORITY` and `DEFAULT` (the defaults 1 and `''` are placeholders: an empty `DEFAULT` fails the positive test on purpose), and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
 
 ```js
 import assert from 'node:assert/strict'
@@ -1099,6 +1108,7 @@ test('negatives: one sample per built-in kind', () => {
     url: 'https://example.com/article',
     markdownTask: '- [x] task',
     markdownRefLink: '[id]: https://example.com',
+    mermaidComment: '%% note\nflowchart TD',
   }
   for (const [name, text] of Object.entries(samples)) {
     assert.equal(is<Kind>Text(text), false, name)
