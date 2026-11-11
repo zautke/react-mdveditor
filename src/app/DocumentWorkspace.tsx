@@ -765,8 +765,9 @@ function DocumentWorkspace() {
       }
       const reader = new FileReader()
       reader.onload = (event) => {
-        const content = event.target?.result as string
-        if (content) {
+        const content = event.target?.result
+        // An empty file still opens (as an empty tab).
+        if (typeof content === 'string') {
           const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
           const newId = generateDocId()
           const newDoc: EditorDocument = {
@@ -859,8 +860,9 @@ function DocumentWorkspace() {
 
     const reader = new FileReader()
     reader.onload = (event) => {
-      const content = event.target?.result as string
-      if (content) {
+      const content = event.target?.result
+      // An empty file still opens (as an empty tab).
+      if (typeof content === 'string') {
         const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
         const newId = generateDocId()
         const newDoc: EditorDocument = {
