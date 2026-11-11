@@ -26,7 +26,7 @@ syncBuiltinESMExports()
 `
 
 /** A stand-in MDE server. `kind: 'dev'` is the vite middleware; `'prod'` is nginx with SPA fallback. */
-async function startServer(kind) {
+async function startServer(kind, clients = 0) {
   const posts = []
   const server = http.createServer((req, res) => {
     let body = ''
@@ -40,7 +40,7 @@ async function startServer(kind) {
         const parsed = JSON.parse(body)
         posts.push(parsed)
         res.setHeader('Content-Type', 'application/json')
-        return res.end(JSON.stringify({ ok: true, opened: parsed.files.length, errors: [] }))
+        return res.end(JSON.stringify({ ok: true, opened: parsed.files.length, errors: [], clients }))
       }
       if (kind === 'prod' && req.url === '/ping') return res.end('pong')
       // nginx `try_files ... /index.html`: every other route is the SPA shell, status 200.
@@ -106,3 +106,12 @@ test('an SPA-fallback server is never mistaken for MDE and nothing is started in
   } finally { prod.close() }
 })
 
+test('no browser is opened when a page is already connected to receive the file', async () => {
+  const dev = await startServer('dev', 1)
+  try {
+    const r = await runMde(['<file>'], { MDE_CANDIDATE_ORIGINS: dev.origin })
+    assert.equal(r.code, 0, r.out)
+    assert.equal(dev.posts.length, 1)
+    assert.equal(r.spawns.length, 0, 'the connected page got the file; no tab, no server')
+  } finally { dev.close() }
+})

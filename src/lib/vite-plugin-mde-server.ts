@@ -122,13 +122,20 @@ export function mdeServerPlugin(): Plugin {
             }
 
             const { files, errors } = parsed
-            pendingFiles.push(...files)
+            // A connected page takes the files over the websocket. Only when none is
+            // connected are they queued for the next page load: delivering both ways
+            // opened one file once per delivery.
+            const clients = server.ws.clients.size
             if (files.length > 0) {
-              server.ws.send({ type: 'custom', event: 'mde:open-files', data: { files } })
+              if (clients > 0) {
+                server.ws.send({ type: 'custom', event: 'mde:open-files', data: { files } })
+              } else {
+                pendingFiles.push(...files)
+              }
             }
 
             res.writeHead(200, { 'Content-Type': 'application/json' })
-            res.end(JSON.stringify({ ok: true, opened: files.length, errors }))
+            res.end(JSON.stringify({ ok: true, opened: files.length, errors, clients }))
           }).catch(() => {
             res.writeHead(400, { 'Content-Type': 'application/json' })
             res.end(JSON.stringify({ error: 'Could not read request body' }))

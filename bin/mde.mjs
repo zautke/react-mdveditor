@@ -1154,9 +1154,14 @@ try {
 } catch {
   console.warn(`Ignoring invalid MDE_DEV_ORIGIN: ${process.env.MDE_DEV_ORIGIN}`)
 }
-const browserResult = openBrowser(browserOrigin)
-if (browserResult.status !== 0) {
-  console.warn(`Could not open browser automatically for ${browserOrigin}`)
+// A connected page already received the file over the websocket. Opening another tab
+// would only add a second page load (and a second copy of the whole document state in
+// flight), so open a browser only when no page is connected.
+if ((data.clients ?? 0) === 0) {
+  const browserResult = openBrowser(browserOrigin)
+  if (browserResult.status !== 0) {
+    console.warn(`Could not open browser automatically for ${browserOrigin}`)
+  }
 }
 
 if (data.errors && data.errors.length > 0) {
