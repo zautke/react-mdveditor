@@ -226,11 +226,10 @@ const RenderPane = memo(({
     </Suspense>
   )
 }, (prevProps, nextProps) => {
+  // Callbacks are not compared: they close over doc.id and stable setters only.
   return prevProps.content === nextProps.content &&
          prevProps.kind === nextProps.kind &&
-         prevProps.documentId === nextProps.documentId &&
-         prevProps.onContentChange === nextProps.onContentChange &&
-         prevProps.onTitleChange === nextProps.onTitleChange
+         prevProps.documentId === nextProps.documentId
 })
 RenderPane.displayName = 'RenderPane'
 
@@ -702,7 +701,9 @@ function DocumentWorkspace() {
   const handleUrlModalSuccess = useCallback((result: FetchUrlResult) => {
     const newId = generateDocId()
     const title = result.meta.title ?? result.meta.siteName ?? 'Web Article'
-    const kind = documentTypeRegistry.detect(result.content)
+    // The claiming plugin names the kind; the thunk is deliberately not run.
+    const kind = documentTypeRegistry.findIngestor(result.meta.sourceUrl)?.plugin.kind
+      ?? documentTypeRegistry.detect(result.content)
     setDocuments(docs => [
       ...docs,
       { id: newId, title, content: result.content, kind, persistedToFileSystem: false },
