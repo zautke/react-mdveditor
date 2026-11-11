@@ -801,6 +801,8 @@ This file is the § 8 template filled in for csv, with the same six test names, 
 
 ### 7.7 DONE WHEN
 
+Run § 7.0 first: `test:preview` includes module-sidecar tests that need its separate install.
+
 Run from the repository root in PowerShell, in this order (typecheck before lint, because lint output on code that does not compile is noise). Each command MUST exit 0.
 
 Plugin-scoped gates (run these while developing):
@@ -842,7 +844,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 The csv example needs none. If your renderer needs a package:
 
 1. `pnpm add -w <pkg>` from the repository root. The root is a pnpm workspace, so plain `pnpm add` fails with `ERR_PNPM_ADDING_TO_ROOT`. This changes `package.json` `dependencies` and `pnpm-lock.yaml`. Never use npm or yarn. If the package ships no types, also `pnpm add -w -D @types/<pkg>` when it exists.
-2. Import the package, and any CSS it needs (for example `import '<pkg>/dist/style.css'`), only from the renderer component, and load that component through `React.lazy` in `plugins/<kind>.ts` (§ 2.4). The plugin file and the `<kind>-text.ts` detector MUST NOT import the package or its CSS, so the main bundle and the Node tests stay free of it.
+2. Import the package at the top level of the lazy renderer file (`import { EditorView, basicSetup } from 'codemirror'` in `Cm6Surface.tsx`, § 7b); that is the pattern, because the whole file is already a lazy chunk. Import the package, and any CSS it needs (for example `import '<pkg>/dist/style.css'`), only from the renderer component, and load that component through `React.lazy` in `plugins/<kind>.ts` (§ 2.4). The plugin file and the `<kind>-text.ts` detector MUST NOT import the package or its CSS, so the main bundle and the Node tests stay free of it.
 3. Rebuild the dev container before the live check with the compose command in § 7.10 (it uses `--build`). A watch session started with `pnpm docker:dev` from the main checkout also rebuilds on a `package.json` or `pnpm-lock.yaml` change, through the `develop.watch` rules in `compose.dev.yml`. Wait until the container is healthy and the app loads.
 
 ### 7.9 Server-rendered formats (PlantUML, Kroki and similar)
@@ -905,7 +907,25 @@ export const plantumlPlugin: DocumentTypePlugin = {
 
 Extra lines for this plugin, needed only for the live render (the gates pass without them): `VITE_PLANTUML_SERVER_URL=` in `.env.example` and `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` under `frontend-dev.environment` in `compose.dev.yml`.
 
+In `compose.dev.yml` the new line goes at the end of `services.frontend-dev.environment`, with the same six-space indentation as its neighbours (excerpt of lines 1–2 and 20–38 as of `489489e`; the last line is new):
+
+```yaml
+services:
+  frontend-dev:
+    # … build, command, depends_on unchanged …
+    environment:
+      MDE_APP_PORT: ${MDE_APP_PORT}
+      # … unchanged lines …
+      VITE_MDE_APP_ORIGIN: ${VITE_MDE_APP_ORIGIN}
+      VITE_MDE_EXTRACT_PATH: ${VITE_MDE_EXTRACT_PATH}
+      VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}
+```
+
+Why the main checkout's `.env` matters: compose fills `environment:` from the `.env` of the checkout it runs in. When the key is missing there, compose warns and injects an empty string. Vite gives variables already in the process environment priority over `.env` files (`vite.config.ts` also merges `{ ...loadEnv(...), ...process.env }`), so that empty value wins over the value the image copied from `.env`. The renderer then shows "Set VITE_PLANTUML_SERVER_URL". This is why the restored container (§ 7.10) needs the key in the main checkout's `.env` too.
+
 ### 7.10 Live check from a worktree
+
+> **Edit → rebuild → verify.** The container has no source mounts, and the command below runs no watch session. After ANY edit, re-run the compose command, then verify that the served file contains your change, for example `curl.exe -sk https://adagio.local:5250/src/<path> | Select-String '<new text>'`. Freeze the served checkout for the whole run: nobody else edits it.
 
 Proved on 2026-11-10: the sequence below brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200. Replace `<worktree>` with your worktree path. The main checkout is `C:\Users\me\dev\mdeditor`.
 
@@ -941,6 +961,7 @@ Rules:
 - Never run plain `pnpm docker:dev` from a worktree. Compose names the project after the folder, so it starts a second project that collides with the running one on port 5250.
 - How code reaches the container. `compose.dev.yml` declares no bind mount for the source: the only volume is the TLS directory at `/certs` (checked with `docker inspect mdeditor-frontend-dev-1` and `compose.dev.yml` lines 69–73). `--build` copies the checkout into the image. The `develop.watch` rules (lines 74–104) sync `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` into the container, where Vite hot-reloads them, and rebuild on `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile`, but only while a `--watch` session runs for this project. The command above runs without `--watch`, so re-run it after an edit unless you know a watch session is syncing from your worktree. Changes to `.env` or the compose files always need the command re-run. `bin/mde.mjs` runs on the host, so a `bin/` change needs no rebuild and applies on the next `mde` run.
 - Worktree freeze. While port 5250 serves your worktree, treat the worktree as frozen for everyone except the person running the live check: no other agent or process creates or edits files in it. If a watch session syncs from it, any such edit appears in the user's app at once. Verify code blocks in a scratch copy instead.
+- Health checks differ. `--wait` waits for the `frontend-dev` container healthcheck, which polls `/ping`. The CLI instead requires its heartbeat at `/api/ping`. Before running the CLI, verify that endpoint: `curl.exe -sk https://adagio.local:5250/api/ping` MUST print JSON with `"ok":true`.
 - The `mde` CLI works against the swapped container: it sends file contents, not paths, and reads `MDE_DEV_TLS_DIR` for the CA (it skips certificate generation when that is set). It targets `MDE_DEV_ORIGIN` and treats the server as up only when `/api/ping` or `/api/mde-status` answers heartbeat JSON with `ok: true`. When `MDE_DEV_TLS_DIR` is set it never starts `pnpm dev` or compose itself: it prints the compose command and exits 1, so run § 7.10 first. `mde --help` (or `-h`) exits 0; an unknown option exits 2. A change to `src/lib/vite-plugin-mde-server.ts` or any other file under `src` reaches the container only through a rebuild (the compose command) or a running watch session.
 - A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore, or the restored container renders the "not configured" message. When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.
 - The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
@@ -1054,11 +1075,116 @@ export const boardPlugin: DocumentTypePlugin = {
 
 `canUseCanvas: isBoardText` makes the host show the split shell with the source textarea when the header line is missing. Recovery: if the user deletes the `%%board` line, the tab stays a board (typing never re-detects) and shows the split shell; retyping the header line returns it to the canvas. `mode` is `'editor'` for canvas plugins. The registration lines are the same four as § 7.6, with `board` in place of `csv`.
 
+#### Worked example: a real uncontrolled library (CodeMirror 6)
+
+Verified 2026-11-10 in a clean `git archive e2f260c` copy after `pnpm add -w codemirror` (6.0.2): `pnpm typecheck` exit 0, `pnpm lint` exit 0 with zero warnings, the fast tests 31/31 (this test, `registry.test.mjs`, CLI parity), and `pnpm build` exit 0 with a lazy 380.58 kB `Cm6Surface` chunk. CodeMirror 6 injects its own CSS, so there is no stylesheet import. The code below is pasted verbatim from that run.
+
+Dependency line: `pnpm add -w codemirror` (adds `"codemirror": "^6.0.2"` to `package.json` `dependencies` and updates `pnpm-lock.yaml`). Priority 1 is a free slot below every built-in (rule 3 of § 5.3); line 1 is exactly `%%cm6` (the header rule in § 5.3).
+
+````ts
+// src/lib/document-types/plugins/cm6-text.ts
+/** CM6 documents start with a line that is exactly `%%cm6`. Host-free. */
+export function isCm6Text(text: string): boolean {
+  return text.trimStart().split(/\r?\n/, 1)[0] === '%%cm6'
+}
+```
+
+````tsx
+// src/components/markdown/Cm6Surface.tsx
+import { useEffect, useRef } from 'react'
+import { EditorView, basicSetup } from 'codemirror'
+import type { RendererProps } from '@/lib/document-types/types'
+
+export default function Cm6Surface({ content, onContentChange }: RendererProps) {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<EditorView | null>(null)
+  const lastEmittedRef = useRef(content)
+  const onChangeRef = useRef(onContentChange)
+
+  useEffect(() => {
+    onChangeRef.current = onContentChange
+  }, [onContentChange])
+
+  // Mount once: create the editor, destroy it on unmount.
+  useEffect(() => {
+    const parent = hostRef.current
+    if (!parent) return
+    const view = new EditorView({
+      parent,
+      doc: lastEmittedRef.current,
+      extensions: [
+        basicSetup,
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return
+          const next = update.state.doc.toString()
+          if (next === lastEmittedRef.current) return
+          lastEmittedRef.current = next
+          onChangeRef.current?.(next)
+        }),
+      ],
+    })
+    viewRef.current = view
+    return () => {
+      view.destroy()
+      viewRef.current = null
+    }
+  }, [])
+
+  // External change (paste, file open): push it in only when it differs from what we emitted.
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || content === lastEmittedRef.current) return
+    lastEmittedRef.current = content // set first, so the update listener does not echo it
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: content } })
+  }, [content])
+
+  return <div ref={hostRef} style={{ height: '100%', overflow: 'auto' }} />
+}
+```
+
+````ts
+// src/lib/document-types/plugins/cm6.ts
+import { lazy, Suspense, createElement } from 'react'
+import { FileCode } from 'lucide-react'
+import type { DocumentTypePlugin, RendererProps } from '../types'
+import { isCm6Text } from './cm6-text'
+
+const LazyCm6Surface = lazy(() => import('@/components/markdown/Cm6Surface'))
+
+function Cm6RendererWrapper(props: RendererProps) {
+  return createElement(Suspense, { fallback: createElement('div', null, 'Loading editor…') }, createElement(LazyCm6Surface, props))
+}
+Cm6RendererWrapper.displayName = 'Cm6RendererWrapper'
+export default Cm6RendererWrapper
+
+export const cm6Plugin: DocumentTypePlugin = {
+  kind: 'cm6', label: 'CodeMirror Note', icon: FileCode, detect: isCm6Text, priority: 1,
+  renderer: Cm6RendererWrapper, layout: 'canvas', canUseCanvas: isCm6Text,
+  fileExtensions: ['.cm6'], exportMimeType: 'text/plain', exportExtension: '.cm6',
+  defaultContent: '%%cm6\nWrite here.\n', defaultTitle: (n: number) => `Note-${n}`,
+  tabColor: 'oklch(0.64 0.12 160)', chipCode: 'CM', group: 'Data & web',
+}
+```
+
+Test: `src/lib/document-types/plugins/cm6-text.test.mjs` is the § 8 template with `<kind>` = `cm6`, `<Kind>` = `Cm6`, `PRIORITY = 1`, `EXTENSIONS = ['.cm6']` and `DEFAULT = '%%cm6\nWrite here.\n'`.
+
+Registration lines:
+
+````ts
+// src/lib/document-types/index.ts
+import { cm6Plugin } from './plugins/cm6'
+register(cm6Plugin)
+```
+
+- `bin/mde.mjs`, in `SUPPORTED_EXTENSIONS`: `'.cm6',`
+- `package.json`, end of `test:preview`: ` src/lib/document-types/plugins/cm6-text.test.mjs`
+
+How it maps to the rules above: the editor is created once in a mount effect and destroyed in its cleanup (rule 5); `onContentChange` is read through `onChangeRef`, which a separate effect updates (rule 5); the content effect sets `lastEmittedRef` before `view.dispatch` and returns early when `content` equals it (rule 3); no state is set in an effect and no ref is read during render.
 ---
 
 ## 8. Conformance test template
 
-Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`. Replace `<kind>` with your lowercase kind (it is also the file-name stem: `toml`, `toml-text.ts`) and `<Kind>` with the PascalCase form used in the detector name. `is<Kind>Text` MUST equal the exported detector's name exactly: `isTomlText`, and for PlantUML `isPlantUmlText`, not `isPlantumlText`. Paths and names are case-sensitive on Linux and in CI, so match the files exactly. Then fill the `TODO` values, always including `PRIORITY` and `DEFAULT` (the defaults 1 and `''` are placeholders: an empty `DEFAULT` fails the positive test on purpose), and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
+Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`. Replace `<kind>` with your lowercase kind (it is also the file-name stem: `toml`, `toml-text.ts`) and `<Kind>` with the PascalCase form used in the detector name. `is<Kind>Text` MUST equal the exported detector's name exactly: `isTomlText`, and for PlantUML `isPlantUmlText`, not `isPlantumlText`. Paths and names are case-sensitive on Linux and in CI, so match the files exactly. After filling the placeholders, delete the `TODO` comments; § 7.5 shows the result for csv. If your extra tests use other helpers from your detector file (csv's `parseCsv`, for example), add them to the detector import. Then fill the `TODO` values, always including `PRIORITY` and `DEFAULT` (the defaults 1 and `''` are placeholders: an empty `DEFAULT` fails the positive test on purpose), and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
 
 ```js
 import assert from 'node:assert/strict'
