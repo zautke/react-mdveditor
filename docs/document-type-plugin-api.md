@@ -405,7 +405,43 @@ export function isTomlText(text: string): boolean {
 }
 ```
 
+The rest of the TOML plugin follows the csv shape (§ 7.3, § 7.4) with a plain `<pre>` renderer:
+
+```tsx
+// src/components/markdown/TomlPreview.tsx
+import type { RendererProps } from '@/lib/document-types/types'
+
+export default function TomlPreview({ content }: RendererProps) {
+  return <pre style={{ padding: '1rem', margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>{content}</pre>
+}
+```
+
+```ts
+// src/lib/document-types/plugins/toml.ts
+import { lazy, Suspense, createElement } from 'react'
+import { FileCog } from 'lucide-react'
+import type { DocumentTypePlugin, RendererProps } from '../types'
+import { isTomlText } from './toml-text'
+
+const LazyTomlPreview = lazy(() => import('@/components/markdown/TomlPreview'))
+
+function TomlRendererWrapper(props: RendererProps) {
+  return createElement(Suspense, { fallback: createElement('div', null, 'Loading…') }, createElement(LazyTomlPreview, props))
+}
+TomlRendererWrapper.displayName = 'TomlRendererWrapper'
+export default TomlRendererWrapper
+
+export const tomlPlugin: DocumentTypePlugin = {
+  kind: 'toml', label: 'TOML', icon: FileCog, detect: isTomlText, priority: 4,
+  renderer: TomlRendererWrapper, layout: 'split', fileExtensions: ['.toml'], exportMimeType: 'application/toml',
+  exportExtension: '.toml', defaultContent: '[server]\nport = 8080\n',
+  defaultTitle: (n: number) => `Config-${n}`, tabColor: 'oklch(0.63 0.13 30)', chipCode: 'TOML', group: 'Data & web',
+}
+```
+
+Content detection needs both signals, so a TOML file with only top-level keys (no `[section]`) or only `[[array]]` tables is not detected by content: pasted, it stays markdown. Opened as a `.toml` file it still gets the toml kind, by extension. The registration lines are the same four as § 7.6, with `toml` in place of `csv`.
 Documents restored from storage keep their stored kind (G8 never re-detects), so `.toml` tabs opened before the plugin existed stay markdown. Reopen the file to get the new kind.
+
 ---
 
 ## 6. Built-in catalogue
@@ -431,6 +467,19 @@ Barrel registration order: markdown, mermaid, html, react, json, excalidraw, gra
 
 This section is complete. Create the four files, add the four lines, run the three gates. Paths are relative to the repository root.
 
+### 7.0 Fresh checkout setup
+
+Run once in a new clone or worktree, from the repository root, before any gate:
+
+```powershell
+pnpm install --frozen-lockfile
+Push-Location module-sidecar; pnpm install --frozen-lockfile --ignore-workspace; Pop-Location
+pnpm --filter @braisenly/ui build
+```
+
+- `module-sidecar` has its own `package.json` and `pnpm-lock.yaml` and is not a workspace package (`pnpm-workspace.yaml` lists only `apps/*` and `design-system/*`), so the root install does not cover it. Without its install, six module-sidecar tests in `test:preview` fail with `@esbuild/win32-x64 could not be found`.
+- `@braisenly/ui` is consumed from its built `dist`; the root app has no pre-hook that builds it (the Dockerfile and `apps/tabbar-harness` run the same command). Without it, `pnpm typecheck` reports missing or stale `@braisenly/ui` types.
+- After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `1b22d7a`).
 ### 7.1 Design decisions
 
 | Decision | Value | Reason |
@@ -621,68 +670,100 @@ import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 
 import { register, detect, getByFileName, stripExtension, _reset } from '../registry.ts'
-import { isCsvText, parseCsv } from './csv-text.ts'
+import { isHtmlText } from './html-text.ts' // real html detector, host-free
+import { isCsvText, parseCsv } from './csv-text.ts' // host-free detector and parser
+import { DANGEROUS_EXTENSIONS } from '../../file-validation.ts' // imports nothing, loads under Node
 
-const DEFAULT = 'name,language,stars\nmdeditor,TypeScript,42\nmermaid,JavaScript,70000\n'
+const KIND = 'csv'
+const PRIORITY = 3 // § 7.1: below json (7), url (6), html (5); above markdown (0)
+const EXTENSIONS = ['.csv']
+const DEFAULT = 'name,language,stars\nmdeditor,TypeScript,42\nmermaid,JavaScript,70000\n' // csvPlugin.defaultContent
+const ALLOW_EMPTY_DEFAULT = false // set true only with a comment saying why the default is empty (§ 2.2)
 
-const fake = (kind, priority, detectFn, fileExtensions = []) =>
-  ({ kind, label: kind, priority, detect: detectFn, fileExtensions })
+const isJson = (t) => { try { JSON.parse(t); return true } catch { return false } }
 
 beforeEach(() => _reset())
 
-test('positive: own defaultContent', () => {
-  assert.equal(isCsvText(DEFAULT), true)
+test('priority is above the markdown fallback', () => {
+  assert.ok(PRIORITY > 0)
 })
 
-test('positive: quoted fields with commas, quotes and CRLF', () => {
-  const text = 'a,b\r\n"x, y","say ""hi"""\r\n'
-  assert.equal(isCsvText(text), true)
-  assert.deepEqual(parseCsv(text), [['a', 'b'], ['x, y', 'say "hi"']])
+test('extensions are safe: lowercase and none blacklisted', () => {
+  for (const ext of EXTENSIONS) {
+    assert.equal(ext, ext.toLowerCase())
+    // the validator checks only the text after the last dot
+    assert.equal(DANGEROUS_EXTENSIONS.has(ext.slice(ext.lastIndexOf('.'))), false, ext)
+  }
 })
 
-test('negatives: built-in content shapes are not CSV', () => {
+test('positive: own defaultContent is non-empty and detected', () => {
+  if (!ALLOW_EMPTY_DEFAULT) assert.notEqual(DEFAULT, '')
+  if (DEFAULT) assert.equal(isCsvText(DEFAULT), true)
+})
+
+test('negatives: one sample per built-in kind', () => {
   const samples = {
-    markdown: '# New Document\n\nStart writing markdown here...\n\n- **Bold**, *italic*',
+    markdown: '# Title\n\nSome prose.',
     mermaid: 'graph TD\n  A --> B',
     graphviz: 'digraph G {\n  a -> b;\n}',
     json: '{\n  "hello": "world"\n}',
     excalidraw: '{"type":"excalidraw","version":2,"elements":[]}',
     react: "import { useState } from 'react'\nexport default function App() { return <div /> }",
-    html: '<!doctype html>\n<html><body><p>a, b</p></body></html>',
+    html: '<!doctype html>\n<html><body></body></html>',
     url: 'https://example.com/article',
-    table: '| a | b |\n|---|---|\n| 1 | 2 |',
-    single: 'a,b,c',
-    ragged: 'a,b,c\n1,2',
-    empty: '',
+    markdownTask: '- [x] task',
+    markdownRefLink: '[id]: https://example.com',
   }
   for (const [name, text] of Object.entries(samples)) {
     assert.equal(isCsvText(text), false, name)
   }
 })
 
-test('known limitation: two comma lines of prose detect as CSV', () => {
+test('detector is total: never throws', () => {
+  for (const t of ['', ' ', '\n\n', '{', '"', 'x'.repeat(100000)]) {
+    assert.doesNotThrow(() => isCsvText(t))
+  }
+})
+
+test('registry: wins for its own content and owns its extensions', () => {
+  register({ kind: 'markdown', label: 'md', priority: 0, detect: () => true, fileExtensions: ['.md'] })
+  register({ kind: 'html', label: 'html', priority: 5, detect: isHtmlText, fileExtensions: ['.html', '.htm'] })
+  register({ kind: 'json', label: 'json', priority: 7, detect: isJson, fileExtensions: ['.json'] })
+  register({ kind: KIND, label: KIND, priority: PRIORITY, detect: isCsvText, fileExtensions: EXTENSIONS })
+  if (DEFAULT) assert.equal(detect(DEFAULT), KIND)
+  for (const ext of EXTENSIONS) {
+    assert.equal(getByFileName(`File${ext.toUpperCase()}`)?.plugin.kind, KIND)
+    assert.equal(stripExtension(`File${ext}`), 'File')
+  }
+})
+
+// ── csv-specific extras ─────────────────────────────────────────────
+
+test('csv: quoted fields with commas, quotes and CRLF', () => {
+  const text = 'a,b\r\n"x, y","say ""hi"""\r\n'
+  assert.equal(isCsvText(text), true)
+  assert.deepEqual(parseCsv(text), [['a', 'b'], ['x, y', 'say "hi"']])
+})
+
+test('csv: tables, single rows and ragged rows are not CSV', () => {
+  for (const text of ['| a | b |\n|---|---|\n| 1 | 2 |', 'a,b,c', 'a,b,c\n1,2', '']) {
+    assert.equal(isCsvText(text), false, text)
+  }
+})
+
+test('csv: known limitation, two comma lines of prose detect as CSV', () => {
   assert.equal(isCsvText('Hello, world\nGoodbye, moon'), true)
 })
 
-test('priority: json (7) beats csv (3) on a JSON array of arrays', () => {
-  const isJson = (t) => { try { JSON.parse(t); return true } catch { return false } }
-  register(fake('markdown', 0, () => true, ['.md']))
-  register(fake('csv', 3, isCsvText, ['.csv']))
-  register(fake('json', 7, isJson, ['.json']))
+test('csv: json (7) beats csv (3) on a JSON array of arrays', () => {
+  register({ kind: 'markdown', label: 'md', priority: 0, detect: () => true, fileExtensions: ['.md'] })
+  register({ kind: 'json', label: 'json', priority: 7, detect: isJson, fileExtensions: ['.json'] })
+  register({ kind: KIND, label: KIND, priority: PRIORITY, detect: isCsvText, fileExtensions: EXTENSIONS })
   assert.equal(detect('[1,2]\n'), 'json')
-  assert.equal(detect(DEFAULT), 'csv')
   assert.equal(detect('plain prose'), 'markdown')
-})
+})```
 
-test('extension: .csv routes to csv and is stripped from the title', () => {
-  register(fake('markdown', 0, () => true, ['.md']))
-  register(fake('csv', 3, isCsvText, ['.csv']))
-  assert.equal(getByFileName('Sales.CSV')?.plugin.kind, 'csv')
-  assert.equal(stripExtension('Sales.csv'), 'Sales')
-})
-```
-
-The test registers fakes instead of the real plugin because the real plugin file imports `lucide-react` and `@/components/…`.
+This file is the § 8 template filled in for csv, with the same six test names, followed by csv-specific extras. It registers fakes and host-free detectors instead of the real plugins, because plugin files import `lucide-react` and `@/components/…`, which Node cannot load.
 
 ### 7.6 Registration lines (the only edits outside the plugin files)
 
@@ -722,13 +803,14 @@ Plugin-scoped gates (run these while developing):
 pnpm typecheck
 pnpm lint
 pnpm test:preview
+node --test --experimental-strip-types src/lib/document-types/plugins/csv-text.test.mjs src/lib/document-types/registry.test.mjs
 node --test --experimental-strip-types bin/mde-extensions.test.mjs
 Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
 Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
 git diff --stat (git merge-base development HEAD) -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
 ```
 
-The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares the branch point with your working tree, so it covers committed and uncommitted changes.
+The first `node --test` line runs only your test and the registry suite, for a fast loop. The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares the branch point with your working tree, so it covers committed and uncommitted changes.
 
 Merge gate: `pnpm test`. It runs three scripts in order:
 
@@ -746,6 +828,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 - [ ] Both `Select-String` lines print `True`.
 - [ ] The `git diff` command prints nothing: the host and the contract are unchanged.
 - [ ] Merge gate: `pnpm test` passes.
+- Acceptance rule: every plugin-scoped gate above MUST be green. Full `pnpm test` MUST be green before merge. A failure in `test:persistence` or `test:sidecar` that comes only from the environment (for example a sidecar or database not running) is reported with its evidence (command, exit code, failing test name and error) and resolved by the merging lead. It is never fixed by editing host files.
 - [ ] Live, per § 7.10 and `docs/protocols/RELEASE_PROTOCOL.md`: the app at `https://adagio.local:5250` shows "New CSV Table"; the new tab renders a table; dropping `Sales.csv` opens a csv tab titled `Sales`; the chip reads `CSV`; Ctrl+K lists it under "Data & web"; the console shows no `[DocumentTypeRegistry]` warning and no new error.
 
 ### 7.8 Adding a runtime dependency
@@ -767,7 +850,7 @@ The repository sets no Content-Security-Policy (no header or meta tag in `index.
 - Live check value: put `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` in the gitignored `.env` of the checkout that runs the container (§ 7.10). Use `https`: the dev origin is `https://adagio.local:5250`, and an `http` image would be blocked as mixed content. This sends the test diagrams to the public server; use only non-confidential test text. Running a self-hosted server is an operator task outside this drop-in contract.
 - Console gate: a failed image load from the server is a server or network fault, not a plugin defect. The live check requires a reachable server; if it is unreachable, fix that and rerun the check.
 
-PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Priority 4: no built-in claims `@startuml`. Tests: the § 8 template applies with `KIND = 'plantuml'`, `PRIORITY = 4`, `EXTENSIONS = ['.puml']` and the default below; the same four registration lines apply, plus the two env lines.
+PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Browser build: the package's `browser` field maps `index.js` to `browser-index.js`, which loads a prebundled `dist/plantuml-encoder.js` (pako deflate); only the Node entry uses `zlib`. Vite honours the `browser` field for client code, so no Node polyfill is needed (read from the published 1.4.0 sources on 2026-11-10; not yet executed in this app). Priority 12: no built-in claims `@startuml`, and 12 is the first free slot above the built-ins. Each example in this document is standalone; if a slot is already taken in your tree, pick the next free one per § 5.3. Tests: the § 8 template applies with `KIND = 'plantuml'`, `PRIORITY = 12`, `EXTENSIONS = ['.puml']` and the default below; the same four registration lines apply, plus the two env lines.
 
 ```ts
 // src/lib/document-types/plugins/plantuml-text.ts
@@ -803,7 +886,7 @@ PlantUmlRendererWrapper.displayName = 'PlantUmlRendererWrapper'
 export default PlantUmlRendererWrapper
 
 export const plantumlPlugin: DocumentTypePlugin = {
-  kind: 'plantuml', label: 'PlantUML Diagram', icon: Network, detect: isPlantUmlText, priority: 4,
+  kind: 'plantuml', label: 'PlantUML Diagram', icon: Network, detect: isPlantUmlText, priority: 12,
   renderer: PlantUmlRendererWrapper, layout: 'split', fileExtensions: ['.puml'], exportMimeType: 'text/plain',
   exportExtension: '.puml', defaultContent: '@startuml\nAlice -> Bob: hello\n@enduml\n',
   defaultTitle: (n: number) => `Uml-${n}`, tabColor: 'oklch(0.64 0.14 300)', chipCode: 'PUML', group: 'Diagrams',
@@ -826,14 +909,24 @@ docker inspect mdeditor-frontend-dev-1 --format '{{json .Config.Labels}}' | Conv
 
 The last command MUST print the worktree path. If it prints the main checkout, the container is not serving your code.
 
+Pre-check, before the compose command:
+
+```powershell
+docker compose ls
+docker ps --filter name=mdeditor-frontend-dev-1 --format '{{.Names}} {{.Status}}'
+```
+
+`docker compose ls` MUST show a project named `mdeditor`, and `docker ps` MUST show `mdeditor-frontend-dev-1`. Recreating that container briefly takes down `https://adagio.local:5250`, which the user may be using: tell the user before you run the compose command.
 Restore after the check: run the same `docker compose … up` command from `C:\Users\me\dev\mdeditor` with `$env:COMPOSE_PROJECT_NAME = 'mdeditor'`, then rerun the `docker inspect` line and confirm it prints the main checkout path.
 
 Rules:
 
-- The sidecars and the SQLite database are shared with the user's real data. Record the document count before the check, create only test documents, delete them afterwards, and confirm the count is back to its starting value.
+- The sidecars and the SQLite database are shared with the user's real data. The document count is the number of open tabs, shown as the "Open" group's count in the tab rail (`Tabs.RailGroup label="Open" meta={String(tabs.length)}` in the host). Record it before the check, create only test documents, delete them afterwards, and confirm the count is back to its starting value.
 - Never run plain `pnpm docker:dev` from a worktree. Compose names the project after the folder, so it starts a second project that collides with the running one on port 5250.
-- The container's watch rules cover `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` (synced) and `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile` (rebuild), and only while a `--watch` session runs. A change to `.env` or `compose.dev.yml` always needs the compose command above re-run.
-- The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
+- How code reaches the container. `compose.dev.yml` declares no bind mount for the source: the only volume is the TLS directory at `/certs` (checked with `docker inspect mdeditor-frontend-dev-1` and `compose.dev.yml` lines 69–73). `--build` copies the checkout into the image. The `develop.watch` rules (lines 74–104) sync `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` into the container, where Vite hot-reloads them, and rebuild on `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile`, but only while a `--watch` session runs for this project. The command above runs without `--watch`, so re-run it after an edit unless you know a watch session is syncing from your worktree. Changes to `.env`, the compose files or `bin/` always need the command re-run.
+- Worktree freeze. While port 5250 serves your worktree, treat the worktree as frozen for everyone except the person running the live check: no other agent or process creates or edits files in it. If a watch session syncs from it, any such edit appears in the user's app at once. Verify code blocks in a scratch copy instead.
+- A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore, or the restored container renders the "not configured" message. When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.- The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
+
 ## 7b. Worked skeleton: a `canvas` doctype
 
 Use `layout: 'canvas'` when your renderer is the editor. The reference implementation is `src/lib/document-types/plugins/excalidraw.ts` with `src/components/markdown/ExcalidrawSurface.tsx`.
@@ -847,6 +940,8 @@ Rules every canvas renderer MUST follow:
 5. No `documentId` handling is needed. The host renders each document in its own panel (`<Tabs.Panel key={doc.id} keepMounted={false}>`), so a mounted renderer never receives another document; switching tabs unmounts it. Consequence: anything not emitted through `onContentChange` is lost on a tab switch.
 
 Uncontrolled-library pattern (rule 3), adapted from `src/components/markdown/ExcalidrawSurface.tsx` lines 17–28 and 52–65. `EditorApi` and `LibraryEditor` stand for your library's imperative handle and component.
+
+**Warning: `declare function LibraryEditor` is a type-only placeholder. It type-checks and lints, but it does not exist at runtime: the component throws on first render until you replace it with a real import from your library.**
 
 ```tsx
 // src/components/markdown/UncontrolledSurface.tsx (pattern; replace LibraryEditor with your library)
@@ -884,6 +979,11 @@ export default function UncontrolledSurface({ content, onContentChange }: Render
   )
 }
 ```
+
+#### Board example files
+
+The board example, in three files: host-free detector, controlled renderer, plugin.
+
 ```ts
 // src/lib/document-types/plugins/board-text.ts
 /** Board documents start with a `%%board` line. Host-free. */
@@ -939,7 +1039,7 @@ export const boardPlugin: DocumentTypePlugin = {
 
 ## 8. Conformance test template
 
-Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`, replace the `TODO` values, and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
+Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`. Replace `<kind>` with your lowercase kind (it is also the file-name stem: `toml`, `toml-text.ts`) and `<Kind>` with the PascalCase form used in the detector name (`isTomlText`). Paths and names are case-sensitive on Linux and in CI, so match the files exactly. Then fill the `TODO` values and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
 
 ```js
 import assert from 'node:assert/strict'
@@ -947,12 +1047,12 @@ import test, { beforeEach } from 'node:test'
 
 import { register, detect, getByFileName, stripExtension, _reset } from '../registry.ts'
 import { isHtmlText } from './html-text.ts' // real html detector, host-free
-import { isTODOText } from './TODO-text.ts' // your host-free detector
+import { is<Kind>Text } from './<kind>-text.ts' // your host-free detector
 import { DANGEROUS_EXTENSIONS } from '../../file-validation.ts' // imports nothing, loads under Node
 
-const KIND = 'TODO'
+const KIND = '<kind>'
 const PRIORITY = 1 // TODO: your priority from § 5.3; MUST be > 0 (0 is the markdown fallback)
-const EXTENSIONS = ['.todo'] // TODO: your fileExtensions
+const EXTENSIONS = ['.<kind>'] // TODO: your fileExtensions
 const DEFAULT = '' // TODO: paste your defaultContent here
 const ALLOW_EMPTY_DEFAULT = false // set true only with a comment saying why the default is empty (§ 2.2)
 
@@ -974,7 +1074,7 @@ test('extensions are safe: lowercase and none blacklisted', () => {
 
 test('positive: own defaultContent is non-empty and detected', () => {
   if (!ALLOW_EMPTY_DEFAULT) assert.notEqual(DEFAULT, '')
-  if (DEFAULT) assert.equal(isTODOText(DEFAULT), true)
+  if (DEFAULT) assert.equal(is<Kind>Text(DEFAULT), true)
 })
 
 test('negatives: one sample per built-in kind', () => {
@@ -991,13 +1091,13 @@ test('negatives: one sample per built-in kind', () => {
     markdownRefLink: '[id]: https://example.com',
   }
   for (const [name, text] of Object.entries(samples)) {
-    assert.equal(isTODOText(text), false, name)
+    assert.equal(is<Kind>Text(text), false, name)
   }
 })
 
 test('detector is total: never throws', () => {
   for (const t of ['', ' ', '\n\n', '{', '"', 'x'.repeat(100000)]) {
-    assert.doesNotThrow(() => isTODOText(t))
+    assert.doesNotThrow(() => is<Kind>Text(t))
   }
 })
 
@@ -1005,7 +1105,7 @@ test('registry: wins for its own content and owns its extensions', () => {
   register({ kind: 'markdown', label: 'md', priority: 0, detect: () => true, fileExtensions: ['.md'] })
   register({ kind: 'html', label: 'html', priority: 5, detect: isHtmlText, fileExtensions: ['.html', '.htm'] })
   register({ kind: 'json', label: 'json', priority: 7, detect: isJson, fileExtensions: ['.json'] })
-  register({ kind: KIND, label: KIND, priority: PRIORITY, detect: isTODOText, fileExtensions: EXTENSIONS })
+  register({ kind: KIND, label: KIND, priority: PRIORITY, detect: is<Kind>Text, fileExtensions: EXTENSIONS })
   if (DEFAULT) assert.equal(detect(DEFAULT), KIND)
   for (const ext of EXTENSIONS) {
     assert.equal(getByFileName(`File${ext.toUpperCase()}`)?.plugin.kind, KIND)
