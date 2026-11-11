@@ -189,7 +189,7 @@ function EmptyState({
 
 // ── Main preview component ──────────────────────────────────────────
 
-function UrlPreview({ content, documentId }: RendererProps) {
+function UrlPreview({ content, onContentChange, onTitleChange }: RendererProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number>(MIN_HEIGHT)
   const [refreshing, setRefreshing] = useState(false)
@@ -211,19 +211,13 @@ function UrlPreview({ content, documentId }: RendererProps) {
   const body = parseUrlBody(content)
 
   // Empty / bare-URL state — delegate to EmptyState with inline form.
-  // The EmptyState's onFetched dispatches a custom event that the
-  // DocumentWorkspace handles to update document content.
+  // A fetch result goes back to the host through the standard renderer callbacks.
   const handleFetched = useCallback(
     (result: FetchUrlResult) => {
-      // Dispatch a custom event — DocumentWorkspace listens for this
-      // to update the document's content field.
-      window.dispatchEvent(
-        new CustomEvent('url-preview-fetched', {
-          detail: { documentId, result },
-        }),
-      )
+      onContentChange?.(result.content)
+      onTitleChange?.(result.meta.title ?? result.meta.siteName ?? 'Web Article')
     },
-    [documentId],
+    [onContentChange, onTitleChange],
   )
 
   const handleRefresh = useCallback(async () => {
