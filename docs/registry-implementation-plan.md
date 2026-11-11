@@ -1,3 +1,5 @@
+> **Superseded 2026-11-10** by [DocType Plugin API v2.0.0](document-type-plugin-api.md). Kept for history; do not follow.
+
 # Document Type Registry - Implementation Plan
 
 ## Executive Summary
