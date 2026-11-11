@@ -41,6 +41,8 @@ console.log(greeting)
 export const markdownPlugin: DocumentTypePlugin = {
   kind: 'markdown',
   label: 'Markdown',
+  chipCode: 'MD',
+  group: 'Markdown',
   icon: FileText,
   detect: () => true, // universal fallback
   priority: 0,

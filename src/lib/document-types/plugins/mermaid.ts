@@ -99,6 +99,8 @@ const defaultMermaidContent = `flowchart TD
 export const mermaidPlugin: DocumentTypePlugin = {
   kind: 'mermaid',
   label: 'Mermaid Diagram',
+  chipCode: 'MMD',
+  group: 'Diagrams',
   icon: GitBranch,
   detect: isMermaidText,
   priority: 10,

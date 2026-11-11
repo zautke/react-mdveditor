@@ -50,6 +50,8 @@ export function isHtmlText(text: string): boolean {
 export const htmlPlugin: DocumentTypePlugin = {
   kind: 'html',
   label: 'HTML',
+  chipCode: 'HTML',
+  group: 'Data & web',
   icon: Code,
   detect: isHtmlText,
   priority: 5,

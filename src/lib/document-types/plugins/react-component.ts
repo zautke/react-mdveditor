@@ -1,7 +1,7 @@
 /**
  * React Component Plugin — Document Type Definition
  *
- * Priority 8 — above HTML (5), below Mermaid (10).
+ * Priority 8 — above JSON (7), below Excalidraw (9).
  * Detects React/JSX/TSX code by checking for import statements,
  * React hooks, export defaults, and PascalCase JSX components.
  *
@@ -48,6 +48,8 @@ export default function App() {
 export const reactComponentPlugin: DocumentTypePlugin = {
   kind: 'react',
   label: 'React Component',
+  chipCode: 'TSX',
+  group: 'Data & web',
   icon: Atom,
   detect: isReactText,
   priority: 8,
