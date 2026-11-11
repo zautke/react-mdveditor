@@ -69,6 +69,7 @@ const SUPPORTED_EXTENSIONS = [
   '.url.html',
   '.markdown',
   '.mermaid',
+  '.excalidraw',
   '.html',
   '.htm',
   '.jsx',
