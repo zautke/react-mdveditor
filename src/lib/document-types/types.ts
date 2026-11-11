@@ -154,6 +154,18 @@ export interface DocumentTypePlugin {
   readonly tabColor: string
 
   /**
+   * Rewrites ingested text into this type's canonical form.
+   *
+   * The host applies it AFTER `detect` has chosen this plugin, to text that
+   * enters a document: paste into an empty document, text drop, file drop,
+   * file picker, CLI open and the `mdeCreateDoc` bridge.  When the document
+   * already has content, a paste applies the active plugin's `normalize` to
+   * the pasted fragment only.  It MUST be pure and MUST NOT throw.  The result
+   * SHOULD still be accepted by `detect`.  Absent means identity.
+   */
+  readonly normalize?: (text: string) => string
+
+  /**
    * Claims dropped or pasted text that should be fetched into a document.
    *
    * Returns `null` when the plugin does not claim `text`.  Otherwise returns a

@@ -281,20 +281,9 @@ const saveBlobWithAnchor = (blob: Blob, filename: string) => {
   URL.revokeObjectURL(url)
 }
 
-/**
- * Detect LaTeX delimiters and convert to markdown-compatible math.
- * Pure function — no side effects.
- */
-function convertLatexDelimiters(text: string): string {
-  const hasInline = /\\\(.+?\\\)/.test(text)
-  const hasBlock = /\\\[.+?\\\]/s.test(text)
-  if (!hasInline && !hasBlock) return text
-
-  let converted = text
-  converted = converted.replace(/\\\((.+?)\\\)/g, (_, eq: string) => '$' + eq.trim() + '$')
-  converted = converted.replace(/\\\[(.+?)\\\]/gs, (_, eq: string) => '\n$$\n' + eq.trim() + '\n$$\n')
-  return converted
-}
+/** Apply the kind's `normalize` hook to ingested text (identity when the plugin has none). */
+const normalizeFor = (kind: string, text: string): string =>
+  documentTypeRegistry.get(kind).normalize?.(text) ?? text
 
 // ── Main component ──────────────────────────────────────────────────
 
@@ -436,7 +425,7 @@ function DocumentWorkspace() {
       const newDoc: EditorDocument = {
         id: newId,
         title: plugin.defaultTitle(docs.length + 1),
-        content: text,
+        content: normalizeFor(kind, text),
         kind: plugin.kind,
         persistedToFileSystem: false,
       }
@@ -475,7 +464,7 @@ function DocumentWorkspace() {
           {
             id: newId,
             title: documentTypeRegistry.stripExtension(baseName),
-            content: file.content,
+            content: normalizeFor(kind, file.content),
             kind,
             persistedToFileSystem: true,
             filePath: file.filePath,
@@ -673,28 +662,33 @@ function DocumentWorkspace() {
 
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedText = e.clipboardData.getData('text/plain')
-    const converted = convertLatexDelimiters(pastedText)
-
-    // Auto-detect the kind only when pasting into an empty doc (HTML/mermaid/...);
-    // a document that already has content keeps its kind.
     const textarea = e.currentTarget
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
-    const resultingText = activeContent.substring(0, start) + converted + activeContent.substring(end)
-    const detectedKind = activeContent.trim() ? activeKind : documentTypeRegistry.detect(resultingText)
+    const before = activeContent.substring(0, start)
+    const after = activeContent.substring(end)
+    const rawText = before + pastedText + after
 
-    if (converted !== pastedText || detectedKind !== activeKind) {
-      // Either LaTeX was converted OR document kind changed — handle manually
+    // Empty doc: detect the kind on the raw text (HTML/mermaid/...), then normalize it.
+    // Non-empty doc: keep the kind and normalize only the pasted fragment.
+    const isEmpty = !activeContent.trim()
+    const detectedKind = isEmpty ? documentTypeRegistry.detect(rawText) : activeKind
+    const resultingText = isEmpty
+      ? normalizeFor(detectedKind, rawText)
+      : before + normalizeFor(detectedKind, pastedText) + after
+
+    if (resultingText !== rawText || detectedKind !== activeKind) {
+      // Either the text was normalized OR document kind changed — handle manually
       e.preventDefault()
       setDocuments(docs => docs.map(d =>
         d.id === activeDocId ? { ...d, content: resultingText, kind: detectedKind } : d
       ))
       setTimeout(() => {
-        textarea.selectionStart = textarea.selectionEnd = start + converted.length
+        textarea.selectionStart = textarea.selectionEnd = resultingText.length - after.length
         textarea.focus()
       }, 0)
     }
-    // Otherwise: no LaTeX and same kind — let browser handle paste normally
+    // Otherwise: nothing normalized and same kind — let browser handle paste normally
   }, [activeContent, activeDocId, activeKind])
 
   // ── URL modal success handler ────────────────────────────────────
@@ -744,14 +738,13 @@ function DocumentWorkspace() {
         }
         return
       }
-      const converted = convertLatexDelimiters(text)
-      const detectedKind = documentTypeRegistry.detect(converted)
+      const detectedKind = documentTypeRegistry.detect(text)
       const newId = generateDocId()
       setDocuments(docs => {
           const newDoc: EditorDocument = {
             id: newId,
             title: documentTypeRegistry.get(detectedKind).defaultTitle(docs.length + 1),
-            content: converted,
+            content: normalizeFor(detectedKind, text),
             kind: detectedKind,
             persistedToFileSystem: false,
           }
@@ -774,13 +767,12 @@ function DocumentWorkspace() {
       reader.onload = (event) => {
         const content = event.target?.result as string
         if (content) {
-          const converted = convertLatexDelimiters(content)
-          const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(converted)
+          const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
           const newId = generateDocId()
           const newDoc: EditorDocument = {
             id: newId,
             title: documentTypeRegistry.stripExtension(file.name),
-            content: converted,
+            content: normalizeFor(kind, content),
             kind,
             persistedToFileSystem: true,
             // Browsers only expose the filename for dropped files (no OS path).
@@ -869,13 +861,12 @@ function DocumentWorkspace() {
     reader.onload = (event) => {
       const content = event.target?.result as string
       if (content) {
-        const converted = convertLatexDelimiters(content)
-        const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(converted)
+        const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
         const newId = generateDocId()
         const newDoc: EditorDocument = {
           id: newId,
           title: documentTypeRegistry.stripExtension(file.name),
-          content: converted,
+          content: normalizeFor(kind, content),
           kind,
           persistedToFileSystem: true,
           // Browsers only expose the filename for uploaded files (no OS path).

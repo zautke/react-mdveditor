@@ -7,6 +7,7 @@ import {
 import { isMermaidText } from './plugins/mermaid.ts'
 import { isReactText } from './plugins/react-text.ts'
 import { isHtmlText } from './plugins/html-text.ts'
+import { convertLatexDelimiters } from './plugins/markdown-text.ts'
 
 export const fake = (kind, priority, fileExtensions = [], extra = {}) =>
   ({ kind, label: kind, priority, detect: () => false, fileExtensions, ...extra })
@@ -161,4 +162,9 @@ test('real mermaid headers still match', () => {
   for (const t of ['flowchart TD\n  A-->B', 'graph LR;\n  A-->B', 'sequenceDiagram\n  A->>B: hi', 'pie title Pets\n  "Dogs": 3', 'gitGraph:\n  commit', 'gitGraph LR:\n  commit', 'stateDiagram-v2\n  [*] --> S', 'xychart-beta horizontal\n  x-axis [a]', '---\ntitle: t\n---\nflowchart TD\n  A-->B']) {
     assert.equal(isMermaidText(t), true, t)
   }
+})
+test('markdown normalize converts LaTeX delimiters and leaves other text alone', () => {
+  assert.equal(convertLatexDelimiters('a \\(x^2\\) b'), 'a $x^2$ b')
+  assert.equal(convertLatexDelimiters('\\[ E=mc^2 \\]'), '\n$$\nE=mc^2\n$$\n')
+  assert.equal(convertLatexDelimiters('plain $x$ text'), 'plain $x$ text')
 })
