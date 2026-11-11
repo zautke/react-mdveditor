@@ -278,7 +278,7 @@ XRendererWrapper.displayName = 'XRendererWrapper'
 export default XRendererWrapper
 ```
 
-Write plugin files as `.ts` with `createElement`, not `.tsx` with JSX. The lint rule `react-refresh/only-export-components` checks `.tsx` files and fails a `.tsx` file that exports both a component and a plugin object.
+Write plugin files as `.ts` with `createElement`, not `.tsx` with JSX. ESLint applies the rule `react-refresh/only-export-components` to `**/*.{ts,tsx}`, but the plugin itself scans only `.tsx` and `.jsx` files (and `.js` with `checkJS`), so a `.ts` plugin file is skipped. In a `.tsx` file that exports both a component and a plugin object, the rule warns, and `--max-warnings 0` turns that into a lint failure.
 
 ### 2.5 Text-only rule
 
@@ -388,9 +388,24 @@ Apply these rules in order:
 2. Worked case for a JSON-shaped format (your content is a JSON object with a marker key, like excalidraw). json (7) accepts all your content, and excalidraw (9) may too if your marker overlaps. You are more specific than both, so you MUST be above 7, and above 9 if excalidraw's detector also claims you. Slots 8–11 are taken, so use 12 or higher.
 3. Every new plugin is above markdown (0): priority MUST be at least 1.
 4. Pick a free slot satisfying rules 1–3. If none exists, the detectors overlap too much; tighten your detector. Priority also sets your position in the new-tab menu (§ 2.2), so a high slot puts you near the top; that is acceptable and not a reason to pick a lower slot.
-4. Weak signals. If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Example: TOML and INI headers look like `[section]`, but Markdown has task items `- [x]` and reference links `[id]: https://…`. A TOML detector therefore needs a `[section]` line at the start of a line **and** at least one `key = value` line, and it MUST reject lines of the form `[id]: url`. Do not remove `.toml`, `.csv` or any other entry from the host's generic picker list (G7) when you add such a plugin.
-6. Obligation: your test file MUST contain one negative assertion per built-in kind (§ 8, block "negatives") and one positive assertion for your own `defaultContent`.
+5. Weak signals. If a single feature of your format also appears in ordinary Markdown, your detector MUST require at least two independent signals, as `react-text.ts` does (one strong, or two medium). Do not remove `.toml`, `.csv` or any other entry from the host's generic picker list (G7) when you add such a plugin.
+6. Obligation: your test file MUST pass the § 8 tests `'negatives: one sample per built-in kind'` and `'positive: own defaultContent is non-empty and detected'`, and the other four tests of the template.
 
+Worked TOML example for rule 5. TOML `[section]` headers resemble Markdown task items `- [x] task` and reference links `[id]: https://example.com`, so one signal is not enough. Priority 4: TOML is more specific than markdown (0), and a TOML key line can contain commas that the csv example (3) would accept.
+
+```ts
+// src/lib/document-types/plugins/toml-text.ts
+const SECTION = /^\[[\w.-]+\]\s*$/m // signal 1: a whole-line [section]
+const KEY = /^[\w.-]+\s*=\s*\S/m // signal 2: a key = value line
+const REF_LINK = /^\s*\[[^\]]+\]:\s*\S/m // Markdown reference link: reject
+
+export function isTomlText(text: string): boolean {
+  const head = text.slice(0, 4000)
+  return SECTION.test(head) && KEY.test(head) && !REF_LINK.test(head)
+}
+```
+
+Documents restored from storage keep their stored kind (G8 never re-detects), so `.toml` tabs opened before the plugin existed stay markdown. Reopen the file to get the new kind.
 ---
 
 ## 6. Built-in catalogue
@@ -707,13 +722,13 @@ Plugin-scoped gates (run these while developing):
 pnpm typecheck
 pnpm lint
 pnpm test:preview
-pnpm test:sidecar
+node --test --experimental-strip-types bin/mde-extensions.test.mjs
 Select-String -Path package.json -Pattern 'csv-text.test.mjs' -Quiet
 Select-String -Path bin/mde.mjs -Pattern "'\.csv'" -Quiet
-git diff --stat -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
+git diff --stat (git merge-base development HEAD) -- src/app/DocumentWorkspace.tsx src/lib/document-types/registry.ts src/lib/document-types/types.ts
 ```
 
-`pnpm test:sidecar` is the standalone proof of CLI parity: it runs `bin/mde-extensions.test.mjs`. To run only the parity test: `node --test bin/mde-extensions.test.mjs`.
+The `node --test … bin/mde-extensions.test.mjs` line is the CLI parity proof. The `git diff` line compares the branch point with your working tree, so it covers committed and uncommitted changes.
 
 Merge gate: `pnpm test`. It runs three scripts in order:
 
@@ -727,11 +742,11 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 - [ ] `pnpm typecheck` passes.
 - [ ] `pnpm lint` passes with zero warnings.
 - [ ] `pnpm test:preview` passes, including the csv test.
-- [ ] `pnpm test:sidecar` passes (CLI parity).
+- [ ] The CLI parity test passes.
 - [ ] Both `Select-String` lines print `True`.
 - [ ] The `git diff` command prints nothing: the host and the contract are unchanged.
 - [ ] Merge gate: `pnpm test` passes.
-- [ ] Live, per `docs/protocols/RELEASE_PROTOCOL.md`: the app at `https://adagio.local:5250` shows "New CSV Table"; the new tab renders a table; dropping `Sales.csv` opens a csv tab titled `Sales`; the chip reads `CSV`; Ctrl+K lists it under "Data & web"; the console shows no `[DocumentTypeRegistry]` warning and no new error.
+- [ ] Live, per § 7.10 and `docs/protocols/RELEASE_PROTOCOL.md`: the app at `https://adagio.local:5250` shows "New CSV Table"; the new tab renders a table; dropping `Sales.csv` opens a csv tab titled `Sales`; the chip reads `CSV`; Ctrl+K lists it under "Data & web"; the console shows no `[DocumentTypeRegistry]` warning and no new error.
 
 ### 7.8 Adding a runtime dependency
 
@@ -739,7 +754,7 @@ The csv example needs none. If your renderer needs a package:
 
 1. `pnpm add <pkg>` from the repository root. This changes `package.json` `dependencies` and `pnpm-lock.yaml`. Never use npm or yarn. If the package ships no types, also `pnpm add -D @types/<pkg>` when it exists.
 2. Import the package, and any CSS it needs (for example `import '<pkg>/dist/style.css'`), only from the renderer component, and load that component through `React.lazy` in `plugins/<kind>.ts` (§ 2.4). The plugin file and the `<kind>-text.ts` detector MUST NOT import the package or its CSS, so the main bundle and the Node tests stay free of it.
-3. Rebuild the dev container before the live check. `pnpm docker:dev` runs `docker compose -f compose.yml -f compose.dev.yml … up --build --watch` for `frontend-dev`; while it runs, a change to `package.json` or `pnpm-lock.yaml` triggers a rebuild through the `develop.watch` rules in `compose.dev.yml`. Wait until the container is healthy and the app loads.
+3. Rebuild the dev container before the live check with the compose command in § 7.10 (it uses `--build`). A watch session started with `pnpm docker:dev` from the main checkout also rebuilds on a `package.json` or `pnpm-lock.yaml` change, through the `develop.watch` rules in `compose.dev.yml`. Wait until the container is healthy and the app loads.
 
 ### 7.9 Server-rendered formats (PlantUML, Kroki and similar)
 
@@ -748,9 +763,11 @@ The repository sets no Content-Security-Policy (no header or meta tag in `index.
 - The renderer MUST NOT call `fetch()`. It encodes the text in the browser and points an `<img src>` at the server, so no CORS response is needed.
 - The server base URL MUST come from one Vite environment variable named `VITE_<KIND>_SERVER_URL`, read as `import.meta.env.VITE_<KIND>_SERVER_URL`. Vite exposes every `VITE_*` variable to client code. Config single source of truth: add the key to `.env.example` (the committed template of the gitignored `.env`) and pass it to the dev container with one line under `frontend-dev.environment` in `compose.dev.yml`, as the existing `VITE_MDE_*` keys are. Do not hardcode a fallback URL in code; when the variable is unset, render a message that names it.
 - Privacy: the full diagram text is sent to that server in the URL. The configured server SHOULD be self-hosted (for PlantUML, the `plantuml/plantuml-server` image). The public `https://www.plantuml.com/plantuml` MAY be used only for non-confidential diagrams.
-- Unverified: `frontend-prod` in `compose.yml` passes no `VITE_*` variables, so a production image renders the "not configured" message unless its build receives the variable.
+- Production image: `.dockerignore` deliberately does not exclude `.env`, the `Dockerfile` runs `COPY . .` and then `pnpm build`, and Vite reads `VITE_*` values from that `.env` at build time. So the production bundle gets the key from the `.env` of the checkout that builds it; `compose.yml` needs no change.
+- Live check value: put `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` in the gitignored `.env` of the checkout that runs the container (§ 7.10). Use `https`: the dev origin is `https://adagio.local:5250`, and an `http` image would be blocked as mixed content. This sends the test diagrams to the public server; use only non-confidential test text. Running a self-hosted server is an operator task outside this drop-in contract.
+- Console gate: a failed image load from the server is a server or network fault, not a plugin defect. The live check requires a reachable server; if it is unreachable, fix that and rerun the check.
 
-PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Priority 4: no built-in claims `@startuml`.
+PlantUML sketch. Dependency: `plantuml-encoder` (npm, 1.4.0, MIT, checked 2026-11-10) plus `@types/plantuml-encoder` (1.4.2). Its typings use `export =`, so import the default (`import plantumlEncoder from 'plantuml-encoder'`); the repository's bundler module resolution allows that. The typings reference Node's `Buffer`; `@types/node` is already installed. Priority 4: no built-in claims `@startuml`. Tests: the § 8 template applies with `KIND = 'plantuml'`, `PRIORITY = 4`, `EXTENSIONS = ['.puml']` and the default below; the same four registration lines apply, plus the two env lines.
 
 ```ts
 // src/lib/document-types/plugins/plantuml-text.ts
@@ -759,14 +776,14 @@ export const isPlantUmlText = (text: string): boolean => /^@startuml\b/.test(tex
 
 ```tsx
 // src/components/markdown/PlantUmlPreview.tsx
-import { encode } from 'plantuml-encoder'
+import plantumlEncoder from 'plantuml-encoder'
 import type { RendererProps } from '@/lib/document-types/types'
 
 const SERVER = import.meta.env.VITE_PLANTUML_SERVER_URL as string | undefined
 
 export default function PlantUmlPreview({ content }: RendererProps) {
   if (!SERVER) return <p style={{ padding: '1rem' }}>Set VITE_PLANTUML_SERVER_URL in .env to render PlantUML.</p>
-  return <img alt="PlantUML diagram" src={`${SERVER}/svg/${encode(content)}`} style={{ maxWidth: '100%' }} />
+  return <img alt="PlantUML diagram" src={`${SERVER}/svg/${plantumlEncoder.encode(content)}`} style={{ maxWidth: '100%' }} />
 }
 ```
 
@@ -795,6 +812,28 @@ export const plantumlPlugin: DocumentTypePlugin = {
 
 Extra lines for this plugin: `VITE_PLANTUML_SERVER_URL=` in `.env.example` and `VITE_PLANTUML_SERVER_URL: ${VITE_PLANTUML_SERVER_URL}` under `frontend-dev.environment` in `compose.dev.yml`.
 
+### 7.10 Live check from a worktree
+
+Proved on 2026-11-10: the sequence below brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200. Replace `<worktree>` with your worktree path. The main checkout is `C:\Users\me\dev\mdeditor`.
+
+```powershell
+Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # gitignored; check with: git check-ignore .env
+Set-Location <worktree>
+$env:COMPOSE_PROJECT_NAME = 'mdeditor'
+docker compose -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
+docker inspect mdeditor-frontend-dev-1 --format '{{json .Config.Labels}}' | ConvertFrom-Json | ForEach-Object { $_.'com.docker.compose.project.working_dir' }
+```
+
+The last command MUST print the worktree path. If it prints the main checkout, the container is not serving your code.
+
+Restore after the check: run the same `docker compose … up` command from `C:\Users\me\dev\mdeditor` with `$env:COMPOSE_PROJECT_NAME = 'mdeditor'`, then rerun the `docker inspect` line and confirm it prints the main checkout path.
+
+Rules:
+
+- The sidecars and the SQLite database are shared with the user's real data. Record the document count before the check, create only test documents, delete them afterwards, and confirm the count is back to its starting value.
+- Never run plain `pnpm docker:dev` from a worktree. Compose names the project after the folder, so it starts a second project that collides with the running one on port 5250.
+- The container's watch rules cover `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` (synced) and `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile` (rebuild), and only while a `--watch` session runs. A change to `.env` or `compose.dev.yml` always needs the compose command above re-run.
+- The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
 ## 7b. Worked skeleton: a `canvas` doctype
 
 Use `layout: 'canvas'` when your renderer is the editor. The reference implementation is `src/lib/document-types/plugins/excalidraw.ts` with `src/components/markdown/ExcalidrawSurface.tsx`.
@@ -807,6 +846,44 @@ Rules every canvas renderer MUST follow:
 4. Canvas libraries usually ship a stylesheet. Import it only from the lazy renderer component (as `ExcalidrawSurface.tsx` does with Excalidraw), never from `plugins/<kind>.ts`, so the CSS loads with the renderer chunk.
 5. No `documentId` handling is needed. The host renders each document in its own panel (`<Tabs.Panel key={doc.id} keepMounted={false}>`), so a mounted renderer never receives another document; switching tabs unmounts it. Consequence: anything not emitted through `onContentChange` is lost on a tab switch.
 
+Uncontrolled-library pattern (rule 3), adapted from `src/components/markdown/ExcalidrawSurface.tsx` lines 17–28 and 52–65. `EditorApi` and `LibraryEditor` stand for your library's imperative handle and component.
+
+```tsx
+// src/components/markdown/UncontrolledSurface.tsx (pattern; replace LibraryEditor with your library)
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+import type { RendererProps } from '@/lib/document-types/types'
+
+interface EditorApi { load: (text: string) => void }
+declare function LibraryEditor(props: {
+  initialText: string
+  onReady: (api: EditorApi) => void
+  onChange: (text: string) => void
+}): ReactElement
+
+export default function UncontrolledSurface({ content, onContentChange }: RendererProps) {
+  const [api, setApi] = useState<EditorApi | null>(null)
+  const lastEmittedRef = useRef<string>(content)
+
+  useEffect(() => {
+    if (!api) return
+    if (lastEmittedRef.current === content) return // our own echo, or nothing new
+    api.load(content) // external change: push through the imperative API, no setState
+    lastEmittedRef.current = content
+  }, [api, content])
+
+  return (
+    <LibraryEditor
+      initialText={content}
+      onReady={setApi}
+      onChange={(next) => {
+        if (next === lastEmittedRef.current) return
+        lastEmittedRef.current = next
+        onContentChange?.(next)
+      }}
+    />
+  )
+}
+```
 ```ts
 // src/lib/document-types/plugins/board-text.ts
 /** Board documents start with a `%%board` line. Host-free. */
@@ -856,7 +933,10 @@ export const boardPlugin: DocumentTypePlugin = {
 }
 ```
 
-`canUseCanvas: isBoardText` makes the host show the split shell with the source textarea when the header line is missing, so the user can repair the text. `mode` is `'editor'` for canvas plugins. The registration lines are the same four as § 7.6, with `board` in place of `csv`.
+`canUseCanvas: isBoardText` makes the host show the split shell with the source textarea when the header line is missing. Recovery: if the user deletes the `%%board` line, the tab stays a board (typing never re-detects) and shows the split shell; retyping the header line returns it to the canvas. `mode` is `'editor'` for canvas plugins. The registration lines are the same four as § 7.6, with `board` in place of `csv`.
+
+---
+
 ## 8. Conformance test template
 
 Copy to `src/lib/document-types/plugins/<kind>-text.test.mjs`, replace the `TODO` values, and add the path to `test:preview` (§ 7.6 step 4). It registers your detector beside the real markdown fallback rule, a JSON fake (7) and the real host-free HTML detector (5), so priority mistakes against those kinds fail here.
@@ -907,6 +987,8 @@ test('negatives: one sample per built-in kind', () => {
     react: "import { useState } from 'react'\nexport default function App() { return <div /> }",
     html: '<!doctype html>\n<html><body></body></html>',
     url: 'https://example.com/article',
+    markdownTask: '- [x] task',
+    markdownRefLink: '[id]: https://example.com',
   }
   for (const [name, text] of Object.entries(samples)) {
     assert.equal(isTODOText(text), false, name)
