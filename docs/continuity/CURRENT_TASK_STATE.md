@@ -18,7 +18,8 @@
 - **Incident INC-2026-11-10 (kb `incident/`).** Pre-existing U+FFFD corruption exists in user docs. The fix is deployed; restore awaits the user's choice.
   - Artifacts (durable): `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\`, including `restore-docs.mjs` (dry-run by default) and `reconstructed.json`.
 - **Leftovers.**
-  - 16 test docs sit in the DB: 15 from the final replay plus "Uml-68". Their ids are in `docs/browser-runs/2026-11-10-doctype-contract-v2-final/stale/`.
+  - 15 test docs from the final replay sit in the DB ("Uml-68" is already gone). Their ids are in `docs/browser-runs/2026-11-10-doctype-contract-v2-final/stale/`.
+  - Scratch files are saved durably in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\`.
   - The worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-plantuml` still exists.
   - The active doc was not restored.
   - Doc `doc-1793256858478-5` title: "05-layered" vs "merlyn-astra#5" is the user's decision.
