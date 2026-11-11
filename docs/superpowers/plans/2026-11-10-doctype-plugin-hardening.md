@@ -1,3 +1,5 @@
+> **Superseded 2026-11-10** by [2026-11-10-doctype-plugin-api-v2.md](2026-11-10-doctype-plugin-api-v2.md). Kept for history.
+
 # Doctype Plugin Hardening (DTP-001) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -89,7 +91,7 @@ Expected: 4 passing.
 
 - [ ] **Step 3: Register the file in `package.json` `test:preview`; run `pnpm test:preview`**
 
-Expected: all pass, new file included in the summary. Then run once with `node --test --test-randomize --experimental-strip-types src/lib/document-types/registry.test.mjs` to prove the `beforeEach` reset isolates tests (SOTA note § 3).
+Expected: all pass, new file included in the summary. (`--test-randomize` is not available on Node 24.11.1; isolation is proven by running each test alone with `--test-name-pattern`.)
 
 - [ ] **Step 4: Commit**
 
@@ -133,11 +135,6 @@ test('priority ties break by registration order, deterministically', () => {
   assert.deepEqual(all().map(p => p.kind), ['first', 'second'])
 })
 
-test('register rejects a non-finite priority', () => {
-  assert.throws(() => register(fake('nan', Number.NaN)), /priority must be a finite number/)
-  assert.throws(() => register(fake('inf', Infinity)), /priority must be a finite number/)
-})
-
 test('re-registering the same kind warns once about overwrite, not about itself', () => {
   const warn = mock.method(console, 'warn', () => {})
   register(fake('a', 1, ['.a'])); register(fake('a', 1, ['.a']))
@@ -150,7 +147,7 @@ test('re-registering the same kind warns once about overwrite, not about itself'
 
 - [ ] **Step 3: Implement in `register()`**
 
-First: `if (!Number.isFinite(plugin.priority)) throw new Error('[DocumentTypeRegistry] priority must be a finite number')`. Then: skip collision checks when `plugins.get(plugin.kind)` exists (overwrite path keeps its existing warn). Otherwise iterate `plugins.values()`: warn on `other.priority === plugin.priority`; for each `ext` of `plugin.fileExtensions` warn when `other.fileExtensions` contains it (case-insensitive). One warn per collision. `rebuildSorted` keeps `Array.prototype.sort` (stable since ES2019) so ties resolve by registration order; add a one-line comment saying so. SOTA (2026-11-10): no surveyed registry (VS Code, Obsidian, CodeMirror, Theia, Vite) warns on ties; the warning is advisory, the tie-break is the contract.
+`register` never throws (spec § 3). Skip collision checks when `plugins.get(plugin.kind)` exists (overwrite path keeps its existing warn). Otherwise iterate `plugins.values()`: warn on `other.priority === plugin.priority`; for each `ext` of `plugin.fileExtensions` warn when `other.fileExtensions` contains it (case-insensitive). One warn per collision. `rebuildSorted` keeps `Array.prototype.sort` (stable since ES2019) so ties resolve by registration order; add a one-line comment saying so. SOTA (2026-11-10): no surveyed registry (VS Code, Obsidian, CodeMirror, Theia, Vite) warns on ties; the warning is advisory, the tie-break is the contract.
 
 - [ ] **Step 4: Change `json.ts` priority to 7**
 
