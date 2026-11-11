@@ -480,6 +480,7 @@ pnpm --filter @braisenly/ui build
 - `module-sidecar` has its own `package.json` and `pnpm-lock.yaml` and is not a workspace package (`pnpm-workspace.yaml` lists only `apps/*` and `design-system/*`), so the root install does not cover it. Without its install, six module-sidecar tests in `test:preview` fail with `@esbuild/win32-x64 could not be found`.
 - `@braisenly/ui` is consumed from its built `dist`; the root app has no pre-hook that builds it (the Dockerfile and `apps/tabbar-harness` run the same command). Without it, `pnpm typecheck` reports missing or stale `@braisenly/ui` types.
 - After these three commands, `pnpm test:preview` is green on a clean tree (exit 0, verified at `1b22d7a`).
+
 ### 7.1 Design decisions
 
 | Decision | Value | Reason |
@@ -761,7 +762,8 @@ test('csv: json (7) beats csv (3) on a JSON array of arrays', () => {
   register({ kind: KIND, label: KIND, priority: PRIORITY, detect: isCsvText, fileExtensions: EXTENSIONS })
   assert.equal(detect('[1,2]\n'), 'json')
   assert.equal(detect('plain prose'), 'markdown')
-})```
+})
+```
 
 This file is the § 8 template filled in for csv, with the same six test names, followed by csv-specific extras. It registers fakes and host-free detectors instead of the real plugins, because plugin files import `lucide-react` and `@/components/…`, which Node cannot load.
 
@@ -844,7 +846,7 @@ The csv example needs none. If your renderer needs a package:
 The repository sets no Content-Security-Policy (no header or meta tag in `index.html`, `vite.config.ts` or the compose files, checked at `2cfdf31`), so the browser's limits are CORS and mixed content. The sanctioned route for a format that only a server can render:
 
 - The renderer MUST NOT call `fetch()`. It encodes the text in the browser and points an `<img src>` at the server, so no CORS response is needed.
-- The server base URL MUST come from one Vite environment variable named `VITE_<KIND>_SERVER_URL`, read as `import.meta.env.VITE_<KIND>_SERVER_URL`. Vite exposes every `VITE_*` variable to client code. Config single source of truth: add the key to `.env.example` (the committed template of the gitignored `.env`) and pass it to the dev container with one line under `frontend-dev.environment` in `compose.dev.yml`, as the existing `VITE_MDE_*` keys are. Do not hardcode a fallback URL in code; when the variable is unset, render a message that names it.
+- The server base URL MUST come from one Vite environment variable named `VITE_<KIND>_SERVER_URL`, read as `import.meta.env.VITE_<KIND>_SERVER_URL`. Vite exposes every `VITE_*` variable to client code. Config single source of truth: add the key to `.env.example` (the committed template of the gitignored `.env`) and pass it to the dev container with one line under `frontend-dev.environment` in `compose.dev.yml`, as the existing `VITE_MDE_*` keys are. That compose line is required for Config SSoT. The dev image also copies the checkout's `.env` into `/app` at build time, so the key may appear to work without the line; do not skip it. Do not hardcode a fallback URL in code; when the variable is unset, render a message that names it.
 - Privacy: the full diagram text is sent to that server in the URL. The configured server SHOULD be self-hosted (for PlantUML, the `plantuml/plantuml-server` image). The public `https://www.plantuml.com/plantuml` MAY be used only for non-confidential diagrams.
 - Production image: `.dockerignore` deliberately does not exclude `.env`, the `Dockerfile` runs `COPY . .` and then `pnpm build`, and Vite reads `VITE_*` values from that `.env` at build time. So the production bundle gets the key from the `.env` of the checkout that builds it; `compose.yml` needs no change.
 - Live check value: put `VITE_PLANTUML_SERVER_URL=https://www.plantuml.com/plantuml` in the gitignored `.env` of the checkout that runs the container (§ 7.10). Use `https`: the dev origin is `https://adagio.local:5250`, and an `http` image would be blocked as mixed content. This sends the test diagrams to the public server; use only non-confidential test text. Running a self-hosted server is an operator task outside this drop-in contract.
@@ -900,7 +902,7 @@ Extra lines for this plugin: `VITE_PLANTUML_SERVER_URL=` in `.env.example` and `
 Proved on 2026-11-10: the sequence below brought `frontend-dev` up healthy in 132 s, and `https://adagio.local:5250` then served the worktree's `src/app/DocumentWorkspace.tsx` with HTTP 200. Replace `<worktree>` with your worktree path. The main checkout is `C:\Users\me\dev\mdeditor`.
 
 ```powershell
-Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # gitignored; check with: git check-ignore .env
+Copy-Item C:\Users\me\dev\mdeditor\.env <worktree>\.env   # FIRST: overwrites; then add your VITE_* key. Gitignored: git check-ignore .env
 Set-Location <worktree>
 $env:COMPOSE_PROJECT_NAME = 'mdeditor'
 docker compose -f compose.yml -f compose.dev.yml up --build --detach --force-recreate --no-deps --wait frontend-dev
@@ -909,7 +911,13 @@ docker inspect mdeditor-frontend-dev-1 --format '{{json .Config.Labels}}' | Conv
 
 The last command MUST print the worktree path. If it prints the main checkout, the container is not serving your code.
 
-Pre-check, before the compose command:
+Pre-check, before the compose command. First record which checkout the container currently serves; the restore target is always the main checkout `C:\Users\me\dev\mdeditor`, whatever this prints:
+
+```powershell
+docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}'
+```
+
+Then:
 
 ```powershell
 docker compose ls
@@ -917,7 +925,7 @@ docker ps --filter name=mdeditor-frontend-dev-1 --format '{{.Names}} {{.Status}}
 ```
 
 `docker compose ls` MUST show a project named `mdeditor`, and `docker ps` MUST show `mdeditor-frontend-dev-1`. Recreating that container briefly takes down `https://adagio.local:5250`, which the user may be using: tell the user before you run the compose command.
-Restore after the check: run the same `docker compose … up` command from `C:\Users\me\dev\mdeditor` with `$env:COMPOSE_PROJECT_NAME = 'mdeditor'`, then rerun the `docker inspect` line and confirm it prints the main checkout path.
+Restore after the check, always to the main checkout: run the same `docker compose … up` command from `C:\Users\me\dev\mdeditor` with `$env:COMPOSE_PROJECT_NAME = 'mdeditor'`, then rerun the `docker inspect` line and confirm it prints the main checkout path.
 
 Rules:
 
@@ -926,7 +934,8 @@ Rules:
 - How code reaches the container. `compose.dev.yml` declares no bind mount for the source: the only volume is the TLS directory at `/certs` (checked with `docker inspect mdeditor-frontend-dev-1` and `compose.dev.yml` lines 69–73). `--build` copies the checkout into the image. The `develop.watch` rules (lines 74–104) sync `src`, `design-system/ui/src`, `public`, `index.html` and `vite.config.ts` into the container, where Vite hot-reloads them, and rebuild on `package.json`, `design-system/ui/package.json`, `pnpm-lock.yaml`, `vendor` and `Dockerfile`, but only while a `--watch` session runs for this project. The command above runs without `--watch`, so re-run it after an edit unless you know a watch session is syncing from your worktree. Changes to `.env` or the compose files always need the command re-run. `bin/mde.mjs` runs on the host, so a `bin/` change needs no rebuild and applies on the next `mde` run.
 - Worktree freeze. While port 5250 serves your worktree, treat the worktree as frozen for everyone except the person running the live check: no other agent or process creates or edits files in it. If a watch session syncs from it, any such edit appears in the user's app at once. Verify code blocks in a scratch copy instead.
 - The `mde` CLI works against the swapped container: it sends file contents, not paths, and reads `MDE_DEV_TLS_DIR` for the CA (it skips certificate generation when that is set). A change to `src/lib/vite-plugin-mde-server.ts` or any other file under `src` reaches the container only through a rebuild (the compose command) or a running watch session.
-- A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore, or the restored container renders the "not configured" message. When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.- The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
+- A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore, or the restored container renders the "not configured" message. When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.
+- The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
 
 ## 7b. Worked skeleton: a `canvas` doctype
 
@@ -1118,6 +1127,7 @@ test('registry: wins for its own content and owns its extensions', () => {
 If your detector can return `true` for any sample, it either has a higher priority than that kind (and you justify it in § 5.3 terms in a comment) or it is wrong.
 
 ---
+
 ## 9. Diagrams
 
 ### 9.1 Static structure
