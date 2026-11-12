@@ -1,5 +1,20 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-12 ~01:30Z: session 02c8a0e9 continued
+
+- **Containers.** db-sidecar, frontend-dev and frontend-prod (5200) all run this worktree (last deploy at `b894425`). Do NOT rebuild any of them from the main checkout before PR #8 merges. The old client replays stale localStorage buffers, and it reverted the incident restore twice. After the merge, rebuild all three from main.
+- **Data.** The INC-2026-11-10 restore (user chose option a) holds at rev 4306, U+FFFD 8249. Byte-exact baseline: `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json`. Compare tool: `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\tools\dbcmp.mjs`.
+- **Doc-5** renamed to `merlyn-astra#5` (user's decision). The 15 test docs are deleted.
+- **New fixes this resume.**
+  - `40548a5`, `2b2e069`: storage three-way merge (only edited docs win; conflict means a "(local copy)"; no resurrection; overlapping saves).
+  - `70e6fa0`: sidecar 426 for clients without storage protocol 2.
+  - `60418ba`: recovery stash in IndexedDB.
+  - `b894425`: nginx body cap lifted; prod had never been able to save.
+  - `e026574`: compose `name: mdeditor`.
+- **Spec review.** Rounds 10/11/12 scored 85/88/80, 88/88/85 and 86/88/88; latest fixes are in `ead9bf0`. Next: an empirical live gate for CSV + CM6 (the residual every reviewer names), then round 13. Its restore target is this worktree, not main.
+- **Then.** Verbatim kb copy of the spec, the release (1.1.0, CHANGELOG, bots, merge), close PR #7 on merge (user approved), and user priorities 2 and 3.
+- **Evidence.** `docs/browser-runs/2026-11-11-cleanup`, `2026-11-12-utf8-save-roundtrip`: run.md committed; PNGs mirrored in kb `projects/mdeditor/testing/browser-runs/` (user decision: screenshots in kb, not git).
+
 ## Resume — 2026-11-11: DocType Plugin API v2 (session 02c8a0e9, stopped by the user)
 
 - **Worktree and branch.** The worktree is `C:\Users\me\dev\mdeditor-worktrees\doctype-plugin-hardening`, branch `fix/doctype-plugin-hardening`, draft PR #8. Everything is pushed.
