@@ -111,10 +111,40 @@ const doc = (id, content = `content-${id}`) => ({
 })
 
 let store
+/** Raw buffers handed to the IndexedDB recovery stash. */
+let stashed
+
+/** Minimal IndexedDB double: records every `put` into `stashed`. Callbacks fire on a later tick, like the real API. */
+function fakeIndexedDB() {
+  return {
+    open() {
+      const req = {}
+      setTimeout(() => {
+        const db = {
+          createObjectStore() {},
+          transaction() {
+            const tx = { objectStore: () => ({ put: v => { stashed.push(v) } }) }
+            setTimeout(() => tx.oncomplete?.(), 0)
+            return tx
+          },
+          close() {},
+        }
+        req.result = db
+        req.onupgradeneeded?.()
+        req.onsuccess?.()
+      }, 0)
+      return req
+    },
+  }
+}
+
+const tick = () => new Promise(r => setTimeout(r, 5))
 
 beforeEach(() => {
   store = new MemoryStorage()
   globalThis.localStorage = store
+  stashed = []
+  globalThis.indexedDB = fakeIndexedDB()
   __resetForTests()
 })
 
@@ -446,8 +476,42 @@ test('a legacy buffer without edit tracking changes nothing on the server and is
   assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'server-a']],
     'it cannot tell an edit or a creation from a stale copy, so neither reverts nor resurrects')
   assert.equal(pendingKeys().length, 0)
-  const stash = store.getItem('mdeditor:recovered-buffer')
-  assert.ok(stash?.includes('stale-a') && stash.includes('gone-elsewhere'), 'the untracked buffer is kept for manual recovery')
+  await tick()
+  assert.equal(stashed.length, 1)
+  assert.ok(stashed[0].includes('stale-a') && stashed[0].includes('gone-elsewhere'), 'the untracked buffer is kept in IndexedDB for manual recovery')
+  assert.equal(store.getItem('mdeditor:recovered-buffer'), null, 'nothing large is left in localStorage')
+})
+
+test('a localStorage stash from an earlier build moves to IndexedDB on hydrate', async () => {
+  install(makeServer({ documents: [doc('a')] }))
+  store.setItem('mdeditor:recovered-buffer', 'old-stash')
+  await hydrateAll()
+  await tick()
+  assert.deepEqual(stashed, ['old-stash'])
+  assert.equal(store.getItem('mdeditor:recovered-buffer'), null)
+})
+
+test('when the new list fails on quota, no older list is left beside the new edit record', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  // An older buffered list (a-old) with its record is already in localStorage.
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'a-old' }, held[1]])
+
+  // The next, larger write hits the quota on the list itself.
+  const realSet = store.setItem.bind(store)
+  store.setItem = (k, v) => { if (k === 'mdeditor:pending:documents') throw new Error('QuotaExceededError'); realSet(k, v) }
+  await saveState('documents', [{ ...held[0], content: 'a-old' }, { ...held[1], content: 'b-new' }])
+  store.setItem = realSet
+
+  assert.equal(store.getItem('mdeditor:pending:documents'), null, 'the older list was dropped, not left to pair with the new record')
+  server.offline = false
+  await reconcile()
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('a'), 'a-v1', 'no stale content is merged as an edit')
+  assert.equal(byId.get('b'), 'b-v1')
 })
 
 test('a stale buffer does not resurrect a document deleted elsewhere', async () => {
@@ -480,8 +544,9 @@ test('booting offline over a legacy buffer stashes it before the first tracked w
   await hydrateAll()
 
   await saveState('documents', [doc('a', 'legacy-edit'), doc('new')])
+  await tick()
 
-  assert.ok(store.getItem('mdeditor:recovered-buffer')?.includes('legacy-edit'))
+  assert.ok(stashed.some(s => s.includes('legacy-edit')))
 })
 
 test('an edit buffered while an earlier save is in flight survives that save\'s success', async () => {

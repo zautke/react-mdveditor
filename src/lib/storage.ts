@@ -42,7 +42,7 @@ const TOMBSTONE_KEY = 'mdeditor:pending:deletedIds'
  * tab's whole list; without this set a merge cannot tell an edit from a stale copy.
  */
 const DIRTY_KEY = 'dirtyIds'
-/** Last legacy (untracked) buffer, kept for manual recovery; outside PENDING_PREFIX so it is never merged. */
+/** localStorage stash written by an earlier build of this module; migrated to IndexedDB on hydrate (see stashRecovered). */
 const RECOVERED_KEY = 'mdeditor:recovered-buffer'
 
 /** Legacy pre-sidecar localStorage keys, imported once. */
@@ -191,6 +191,39 @@ function publishState(next: Record<string, unknown>): void {
 
 // ── Offline buffer (localStorage) ───────────────────────────────────
 
+/**
+ * Keep an untracked (older client's) buffer for manual recovery, in IndexedDB: a stash
+ * in localStorage would share the ~5 M-character origin quota with the ~3.7 M-character
+ * documents buffer and make every buffer write fail. Database `mdeditor-recovery`,
+ * store `buffers`, key = ISO time. Best effort; never blocks the caller.
+ */
+function stashRecovered(raw: string): void {
+  try {
+    const req = indexedDB.open('mdeditor-recovery', 1)
+    req.onupgradeneeded = () => { req.result.createObjectStore('buffers') }
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction('buffers', 'readwrite')
+      tx.objectStore('buffers').put(raw, new Date().toISOString())
+      tx.oncomplete = () => db.close()
+    }
+  } catch {
+    // No IndexedDB (plain Node, locked-down browser): nothing more we can do safely.
+  }
+}
+
+/** Earlier builds stashed into localStorage; move such a stash to IndexedDB to free the quota. */
+function migrateLocalStash(): void {
+  try {
+    const raw = localStorage.getItem(RECOVERED_KEY)
+    if (raw === null) return
+    stashRecovered(raw)
+    localStorage.removeItem(RECOVERED_KEY)
+  } catch {
+    // Best effort.
+  }
+}
+
 /** Bumped on every documents buffer write, so an older save's success cannot clear a newer buffer. */
 let bufferSeq = 0
 
@@ -206,19 +239,16 @@ function bufferWrite(key: string, value: unknown, recomputeDirty = false): void 
       const tracked = recomputeDirty ? {} : (bufferRead(DIRTY_KEY) as Record<string, string> | undefined)
       // A documents buffer without a dirty record came from an older client. Our first
       // dirty record would hide that, so stash its raw text for manual recovery first.
-      if (tracked === undefined) {
-        try {
-          const legacy = localStorage.getItem(PENDING_PREFIX + 'documents')
-          if (legacy !== null) localStorage.setItem(RECOVERED_KEY, legacy)
-        } catch {
-          // Quota: the stash is best effort and must not block the real buffer write.
-        }
-      }
+      const previous = localStorage.getItem(PENDING_PREFIX + 'documents')
+      if (tracked === undefined && previous !== null) stashRecovered(previous)
       const dirty = tracked ?? {}
       for (const d of value as PersistedDocument[]) {
         const base = baseDocs.get(d.id)
         if (base !== docKey(d) && !(d.id in dirty)) dirty[d.id] = base === undefined ? '' : fingerprint(base)
       }
+      // Drop the previous list first: if the new list then fails on quota, no older
+      // list may remain beside the new edit record (it would be merged as these edits).
+      localStorage.removeItem(PENDING_PREFIX + 'documents')
       localStorage.setItem(PENDING_PREFIX + DIRTY_KEY, JSON.stringify(dirty))
     }
     localStorage.setItem(PENDING_PREFIX + key, JSON.stringify(value))
@@ -297,6 +327,7 @@ export function hydrateAll(): Promise<Record<string, unknown>> {
 }
 
 async function doHydrate(): Promise<Record<string, unknown>> {
+  migrateLocalStash()
   const server = await fetchState()
 
   if (server === null) {
@@ -599,9 +630,7 @@ async function doReconcile(): Promise<void> {
   clearTombstones()
   // An older client's buffer may hold an unsaved edit we could not identify. Keep it
   // outside the pending namespace (never replayed) so nothing is silently destroyed.
-  if (legacyBuffer !== null) {
-    try { localStorage.setItem(RECOVERED_KEY, legacyBuffer) } catch { /* quota: best effort */ }
-  }
+  if (legacyBuffer !== null) stashRecovered(legacyBuffer)
   setStatus('online')
 }
 
