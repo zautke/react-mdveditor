@@ -73,6 +73,17 @@ let serverRevision = 0
 let revision = 0
 /** Each document as last read from or confirmed by the server, JSON by id: the base for dirty tracking. */
 let baseDocs = new Map<string, string>()
+/** Ids in the order the server last confirmed, so saving an unchanged list can be skipped. */
+let baseOrder: string[] = []
+/**
+ * This tab's latest unconfirmed documents list and its edit record. Tabs of one origin
+ * share localStorage, so another tab can replace the buffer at any moment; a 409 merge
+ * therefore uses this in-memory copy, never the shared buffer, for this tab's edits.
+ */
+let inflight: { docs: PersistedDocument[]; dirty: Record<string, string> } | null = null
+/** Marks which tab wrote the shared documents buffer, so a tab only clears its own. */
+const TAB_ID = Math.random().toString(36).slice(2)
+const OWNER_KEY = 'owner'
 
 /** Key-order-independent serialization: the host rebuilds documents with spreads, so property order is not a signal. */
 function docKey(d: PersistedDocument): string {
@@ -95,6 +106,13 @@ function fingerprint(s: string): string {
 function setBaseDocs(docs: unknown): void {
   if (!Array.isArray(docs)) return
   baseDocs = new Map((docs as PersistedDocument[]).map(d => [d.id, docKey(d)]))
+  baseOrder = (docs as PersistedDocument[]).map(d => d.id)
+}
+
+/** True when `docs` is exactly what the server last confirmed (same order, same content). */
+function sameAsBase(docs: PersistedDocument[]): boolean {
+  return docs.length === baseOrder.length &&
+    docs.every((d, i) => d.id === baseOrder[i] && baseDocs.get(d.id) === docKey(d))
 }
 
 const listeners = new Set<(s: StorageStatus) => void>()
@@ -124,6 +142,8 @@ export function __resetForTests(): void {
   serverRevision = 0
   revision = 0
   baseDocs = new Map()
+  baseOrder = []
+  inflight = null
   bufferSeq = 0
   listeners.clear()
   stateListeners.clear()
@@ -236,7 +256,9 @@ function bufferWrite(key: string, value: unknown, recomputeDirty = false): void 
       // Keep the first base per id: later edits build on it until a save is confirmed.
       // Written before the (large) documents value, so a quota failure on the list
       // cannot leave a fresh list without its edit record.
-      const tracked = recomputeDirty ? {} : (bufferRead(DIRTY_KEY) as Record<string, string> | undefined)
+      // Own edit record first; the shared one only when this tab has none yet (a
+      // previous session's buffer, recovered at boot).
+      const tracked = recomputeDirty ? {} : (inflight ? { ...inflight.dirty } : (bufferRead(DIRTY_KEY) as Record<string, string> | undefined))
       // A documents buffer without a dirty record came from an older client. Our first
       // dirty record would hide that, so stash its raw text for manual recovery first.
       const previous = localStorage.getItem(PENDING_PREFIX + 'documents')
@@ -248,7 +270,9 @@ function bufferWrite(key: string, value: unknown, recomputeDirty = false): void 
       }
       // Drop the previous list first: if the new list then fails on quota, no older
       // list may remain beside the new edit record (it would be merged as these edits).
+      inflight = { docs: value as PersistedDocument[], dirty }
       localStorage.removeItem(PENDING_PREFIX + 'documents')
+      localStorage.setItem(PENDING_PREFIX + OWNER_KEY, TAB_ID)
       localStorage.setItem(PENDING_PREFIX + DIRTY_KEY, JSON.stringify(dirty))
     }
     localStorage.setItem(PENDING_PREFIX + key, JSON.stringify(value))
@@ -411,18 +435,30 @@ export async function saveState(key: string, value: unknown): Promise<void> {
     return
   }
 
+  // Nothing to send: the list is exactly what the server last confirmed (typically the
+  // host re-saving a list it just adopted). Writing it anyway bumps the revision and
+  // makes every other open tab's next save bounce, which they answer the same way:
+  // two tabs used to ping-pong 409s forever.
+  if (key === 'documents' && Array.isArray(value) && sameAsBase(value as PersistedDocument[])) {
+    inflight = null
+    clearBufferedKey(key)
+    return
+  }
+
   const ok = await putState(key, value)
   if (ok) {
     if (key !== 'documents' || seq === bufferSeq) {
+      if (key === 'documents') inflight = null
       clearBufferedKey(key)
-    } else {
-      // A newer save buffered while this one was in flight. Keep its buffer, and
-      // re-derive its dirty record against the base this write just confirmed.
-      const pending = bufferRead('documents')
-      if (pending !== undefined) bufferWrite('documents', pending, true)
+    } else if (inflight) {
+      // A newer save buffered while this one was in flight. Keep it, and re-derive its
+      // dirty record against the base this write just confirmed.
+      bufferWrite('documents', inflight.docs, true)
       // Nothing differs from the confirmed base: the buffer adds nothing, drop it.
-      const left = bufferRead(DIRTY_KEY) as Record<string, string> | undefined
-      if (left !== undefined && Object.keys(left).length === 0) clearBufferedKey('documents')
+      if (Object.keys(inflight.dirty).length === 0) {
+        inflight = null
+        clearBufferedKey('documents')
+      }
     }
   } else {
     // Lost the server mid-session. Keep the buffered copy and heal.
@@ -484,8 +520,14 @@ async function putState(key: string, value: unknown): Promise<boolean> {
 
 function clearBufferedKey(key: string): void {
   try {
+    if (key === 'documents') {
+      // Another tab may have replaced the shared buffer since; that one is not ours to drop.
+      const owner = localStorage.getItem(PENDING_PREFIX + OWNER_KEY)
+      if (owner !== null && owner !== TAB_ID) return
+      localStorage.removeItem(PENDING_PREFIX + DIRTY_KEY)
+      localStorage.removeItem(PENDING_PREFIX + OWNER_KEY)
+    }
     localStorage.removeItem(PENDING_PREFIX + key)
-    if (key === 'documents') localStorage.removeItem(PENDING_PREFIX + DIRTY_KEY)
   } catch {
     // Ignore.
   }
@@ -548,10 +590,13 @@ async function doReconcile(): Promise<void> {
   const merged: Record<string, unknown> = { ...server }
 
   const serverDocs = (server.documents as PersistedDocument[] | undefined) ?? []
-  const localDocs = bufferRead('documents') as PersistedDocument[] | undefined
+  // This tab's own unconfirmed list when it has one (the shared buffer may belong to
+  // another tab by now); otherwise the shared buffer, e.g. a previous session's.
+  const own = inflight
+  const localDocs = own ? own.docs : bufferRead('documents') as PersistedDocument[] | undefined
   // id → fingerprint of the server copy each local edit started from (see bufferWrite).
   // Absent: a buffer from an older client, which cannot tell an edit from a stale copy.
-  const dirty = bufferRead(DIRTY_KEY) as Record<string, string> | undefined
+  const dirty = own ? own.dirty : bufferRead(DIRTY_KEY) as Record<string, string> | undefined
   let legacyBuffer: string | null = null
 
   if (localDocs) {
@@ -616,9 +661,14 @@ async function doReconcile(): Promise<void> {
   // successful PUT below moves it to the merged list.
   setBaseDocs(server.documents ?? [])
 
-  // Push the merged result back, then drop the buffer.
+  // Push the merged result back, then drop the buffer. Skip keys the merge left equal
+  // to the server: a no-op write still bumps the revision and bounces other tabs.
   for (const key of LEGACY_KEYS) {
     if (merged[key] === undefined) continue
+    if (JSON.stringify(merged[key]) === JSON.stringify(server[key])) {
+      if (key === 'documents') setBaseDocs(merged[key])
+      continue
+    }
     const ok = await putState(key, merged[key])
     if (!ok) {
       hydrateOk = false
@@ -628,7 +678,17 @@ async function doReconcile(): Promise<void> {
     }
   }
 
-  bufferClear()
+  if (own) {
+    // Merged this tab's own list; a shared buffer written by another tab stays for it,
+    // and a newer list this tab buffered during the merge stays for its own save.
+    if (inflight === own) {
+      inflight = null
+      clearBufferedKey('documents')
+    }
+    for (const key of ['activeDocId', 'isExpanded', 'userSettings']) clearBufferedKey(key)
+  } else {
+    bufferClear()
+  }
   clearTombstones()
   // An older client's buffer may hold an unsaved edit we could not identify. Keep it
   // outside the pending namespace (never replayed) so nothing is silently destroyed.

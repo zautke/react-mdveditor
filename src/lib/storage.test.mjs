@@ -228,7 +228,8 @@ test('a 409-driven reconcile notifies subscribers even though the status never c
   server.state.documents = [doc('shared'), doc('from-other-tab')]
   server.state.__revision += 1
 
-  await saveState('documents', [doc('shared')])
+  // A real edit (an unchanged list is not sent at all, so it would not bounce).
+  await saveState('documents', [doc('shared', 'edited')])
 
   // This is the fix for the silent-overwrite bug: re-adoption is driven by the
   // state revision, not by a status edge that never fires while already online.
@@ -521,11 +522,99 @@ test('when the new list fails on quota, no older list is left beside the new edi
   store.setItem = realSet
 
   assert.equal(store.getItem('mdeditor:pending:documents'), null, 'the older list was dropped, not left to pair with the new record')
+
+  // A later page load in this profile finds no list, so nothing stale can be merged.
   server.offline = false
-  await reconcile()
+  __resetForTests()
+  await hydrateAll()
   const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
   assert.equal(byId.get('a'), 'a-v1', 'no stale content is merged as an edit')
   assert.equal(byId.get('b'), 'b-v1')
+})
+
+test('while the tab lives, its own offline edits are merged from memory even when the buffer write failed', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+  server.offline = true
+  const realSet = store.setItem.bind(store)
+  store.setItem = (k, v) => { if (k === 'mdeditor:pending:documents') throw new Error('QuotaExceededError'); realSet(k, v) }
+  await saveState('documents', [{ ...held[0], content: 'a-edit' }, held[1]])
+  store.setItem = realSet
+  server.offline = false
+  await reconcile()
+  assert.equal(server.state.documents.find(d => d.id === 'a').content, 'a-edit')
+})
+
+// Tabs of one origin share localStorage. Each tab is a separate module instance.
+async function openTab(name) {
+  return import(`./storage.ts?tab=${name}-${Math.random()}`)
+}
+
+test('two open tabs do not ping-pong writes, and each tab\'s edit survives the other\'s save', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  const A = await openTab('A')
+  const B = await openTab('B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const startRev = server.state.__revision
+  const heldA = A.peekState('documents', []).map(d => ({ ...d }))
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+
+  // A edits a and saves. B, still on the old revision, edits b and saves: 409, merge.
+  await A.saveState('documents', [{ ...heldA[0], content: 'a-A' }, heldA[1]])
+  await B.saveState('documents', [heldB[0], { ...heldB[1], content: 'b-B' }])
+
+  // Each host re-saves the list it adopted; nothing changed, so nothing is written.
+  await B.saveState('documents', B.peekState('documents', []).map(d => ({ ...d })))
+  const revAfterEdits = server.state.__revision
+  await A.saveState('documents', [{ ...heldA[0], content: 'a-A' }, heldA[1]])
+  await B.saveState('documents', B.peekState('documents', []).map(d => ({ ...d })))
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('a'), 'a-A')
+  assert.equal(byId.get('b'), 'b-B')
+  assert.equal(revAfterEdits - startRev, 2, 'exactly one write per real edit')
+  assert.equal(server.state.__revision, revAfterEdits, 'unchanged re-saves write nothing')
+})
+
+test('one tab\'s successful save does not clear another tab\'s newer buffer', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  const A = await openTab('A2')
+  const B = await openTab('B2')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldA = A.peekState('documents', []).map(d => ({ ...d }))
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+
+  // A's save is in flight (response held). Meanwhile B buffers an edit while its link
+  // is down, replacing the shared buffer. Then A's success arrives.
+  const realFetch = server.fetch
+  let release
+  const gate = new Promise(r => { release = r })
+  let held = false
+  globalThis.fetch = async (url, init = {}) => {
+    if (!held && init.method === 'PUT' && String(url).endsWith('/state/documents')) {
+      held = true
+      const r = await realFetch(url, init)
+      await gate
+      return r
+    }
+    return realFetch(url, init)
+  }
+  const pA = A.saveState('documents', [{ ...heldA[0], content: 'a-A' }, heldA[1]])
+  await new Promise(r => setTimeout(r, 5))
+  server.offline = true
+  await B.saveState('documents', [heldB[0], { ...heldB[1], content: 'b-offline' }])
+  server.offline = false
+  release()
+  await pA
+
+  assert.ok(store.getItem('mdeditor:pending:documents')?.includes('b-offline'), 'B\'s buffer survives A\'s success')
+  await B.reconcile()
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('a'), 'a-A')
+  assert.equal(byId.get('b'), 'b-offline')
 })
 
 test('a stale buffer does not resurrect a document deleted elsewhere', async () => {
