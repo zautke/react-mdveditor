@@ -223,8 +223,8 @@ test('an empty documents payload is refused and the documents survive', async ()
 
 test('reconcile keeps server-only documents and lets local edits win per id', async () => {
   const server = install(makeServer({ documents: [doc('a', 'server-a'), doc('server-only')] }))
-  server.offline = true
   await hydrateAll()
+  server.offline = true
 
   await saveState('documents', [doc('a', 'local-a'), doc('local-only')])
 
@@ -235,6 +235,20 @@ test('reconcile keeps server-only documents and lets local edits win per id', as
   assert.equal(byId.get('a').content, 'local-a', 'local edit wins for a shared id')
   assert.ok(byId.has('server-only'), 'a document only the server had is preserved')
   assert.ok(byId.has('local-only'), 'a document created offline is kept')
+})
+
+test('a client that never read the server cannot overwrite a same-id server document; both are kept', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'server-a')] }))
+  server.offline = true
+  await hydrateAll()
+
+  await saveState('documents', [doc('a', 'local-a')])
+
+  server.offline = false
+  await reconcile()
+
+  const contents = server.state.documents.map(d => d.content).sort()
+  assert.deepEqual(contents, ['local-a', 'server-a'])
 })
 
 test('a document deleted offline is not resurrected by the merge', async () => {
@@ -349,4 +363,229 @@ test('a hidden tab that changed nothing leaves no buffer that reverts another ta
   await hydrateAll()
 
   assert.equal(server.state.documents[0].title, 'new-title', 'the newer rename must survive the next page load')
+})
+
+// INC-2026-11-10 field evidence (2026-11-12): a server-side restore of 8 documents was
+// reverted by the next page load in a browser profile whose buffer held the whole
+// pre-restore list. Only documents this tab actually edited may win a merge.
+test('a tab hidden mid-edit leaves a buffer that keeps its own edit but not its stale view of other documents', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  // Another writer (a restore script, another tab, the CLI) updates b.
+  server.state.documents = [doc('a', 'a-v1'), doc('b', 'b-v2')]
+  server.state.__revision += 1
+
+  // This tab edits a and is hidden before the save lands; the beacon is refused as stale.
+  const edited = [{ ...held[0], content: 'a-local' }, held[1]]
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon: () => true } })
+  try {
+    flushOnUnload('documents', edited)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+  }
+
+  __resetForTests()
+  await hydrateAll()
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d]))
+  assert.equal(byId.get('a').content, 'a-local', 'the unsaved local edit survives')
+  assert.equal(byId.get('b').content, 'b-v2', 'the newer server version of an unedited document survives')
+})
+
+test('an online save that bounces off a newer revision keeps the other writer\'s change to a document this tab did not edit', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  server.state.documents = [doc('a', 'a-v1'), doc('b', 'b-v2')]
+  server.state.__revision += 1
+
+  await saveState('documents', [{ ...held[0], content: 'a-local' }, held[1]])
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d]))
+  assert.equal(byId.get('a').content, 'a-local')
+  assert.equal(byId.get('b').content, 'b-v2')
+})
+
+test('re-ordered properties do not count as an edit', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  server.state.documents = [doc('a', 'a-v1'), doc('b', 'b-v2')]
+  server.state.__revision += 1
+
+  // Same values, different property order (as a host spread can produce).
+  const reordered = held.map(d => ({ content: d.content, id: d.id, kind: d.kind, persistedToFileSystem: d.persistedToFileSystem, title: d.title }))
+  reordered[0].content = 'a-local'
+  await saveState('documents', reordered)
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d]))
+  assert.equal(byId.get('a').content, 'a-local')
+  assert.equal(byId.get('b').content, 'b-v2', 'b was only re-ordered, so the newer server copy wins')
+})
+
+test('a legacy buffer without edit tracking changes nothing on the server and is stashed for recovery', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'server-a')] }))
+  store.setItem('mdeditor:pending:documents', JSON.stringify([doc('a', 'stale-a'), doc('gone-elsewhere')]))
+
+  await hydrateAll()
+
+  assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'server-a']],
+    'it cannot tell an edit or a creation from a stale copy, so neither reverts nor resurrects')
+  assert.equal(pendingKeys().length, 0)
+  const stash = store.getItem('mdeditor:recovered-buffer')
+  assert.ok(stash?.includes('stale-a') && stash.includes('gone-elsewhere'), 'the untracked buffer is kept for manual recovery')
+})
+
+test('a stale buffer does not resurrect a document deleted elsewhere', async () => {
+  const server = install(makeServer({ documents: [doc('a'), doc('z')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  // Hidden without edits, holding a spread copy (not === the cache), so it buffers.
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon: () => true } })
+  try {
+    flushOnUnload('documents', held.map(d => ({ ...d })))
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+  }
+
+  // Another writer deletes z.
+  server.state.documents = [doc('a')]
+  server.state.__revision += 1
+
+  __resetForTests()
+  await hydrateAll()
+  assert.deepEqual(server.state.documents.map(d => d.id), ['a'])
+})
+
+test('booting offline over a legacy buffer stashes it before the first tracked write', async () => {
+  const server = install(makeServer({ documents: [doc('a')] }))
+  store.setItem('mdeditor:pending:documents', JSON.stringify([doc('a', 'legacy-edit')]))
+  server.offline = true
+  await hydrateAll()
+
+  await saveState('documents', [doc('a', 'legacy-edit'), doc('new')])
+
+  assert.ok(store.getItem('mdeditor:recovered-buffer')?.includes('legacy-edit'))
+})
+
+test('an edit buffered while an earlier save is in flight survives that save\'s success', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+
+  // PUT A is applied at once but its response is held until save B has buffered;
+  // PUT B reaches the server only after A's response was processed.
+  const realFetch = server.fetch
+  let putN = 0
+  let releaseA
+  let aDone
+  const gateA = new Promise(r => { releaseA = r })
+  const aProcessed = new Promise(r => { aDone = r })
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method === 'PUT' && String(url).endsWith('/state/documents')) {
+      putN += 1
+      if (putN === 1) { const r = await realFetch(url, init); await gateA; setTimeout(aDone, 0); return r }
+      if (putN === 2) await aProcessed
+    }
+    return realFetch(url, init)
+  }
+
+  const pA = saveState('documents', [{ ...held[0], content: 'a-1' }, held[1]])
+  await new Promise(r => setTimeout(r, 5))
+  const pB = saveState('documents', [{ ...held[0], content: 'a-1' }, { ...held[1], content: 'b-typed-during-A' }])
+  await new Promise(r => setTimeout(r, 5))
+  releaseA()
+  await Promise.all([pA, pB])
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('b'), 'b-typed-during-A', 'the edit made while save A was in flight survives')
+  assert.equal(byId.get('a'), 'a-1')
+  assert.equal(server.state.documents.length, 2, 'no spurious local copy')
+})
+
+test('reconciling the same conflicting buffer twice adds one local copy, not two', async () => {
+  const server = install(makeServer({ documents: [doc('x', 'x-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'x-local' }])
+  server.offline = false
+  server.state.documents = [doc('x', 'x-restored')]
+  server.state.__revision += 1
+
+  // First merge write bounces (another writer), so the buffer survives for a retry.
+  const realFetch = server.fetch
+  let bounced = false
+  globalThis.fetch = async (url, init = {}) => {
+    if (!bounced && init.method === 'PUT' && String(url).endsWith('/state/documents')) {
+      bounced = true
+      server.state.__revision += 1
+    }
+    return realFetch(url, init)
+  }
+  await reconcile()
+  await reconcile()
+
+  assert.equal(server.state.documents.filter(d => d.content === 'x-local').length, 1)
+})
+
+test('an edit whose document someone else changed since keeps both versions', async () => {
+  const server = install(makeServer({ documents: [doc('x', 'x-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  // Edited offline, so the edit is buffered with the base it started from (x-v1).
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'x-local' }])
+
+  // Meanwhile a restore changes x on the server.
+  server.offline = false
+  server.state.documents = [doc('x', 'x-restored')]
+  server.state.__revision += 1
+
+  await reconcile()
+
+  const docs = server.state.documents
+  assert.equal(docs.find(d => d.id === 'x').content, 'x-restored', 'the other writer\'s version is kept')
+  const copy = docs.find(d => d.id !== 'x')
+  assert.equal(copy?.content, 'x-local', 'the local edit is kept as a separate document')
+  assert.match(copy.title, /\(local copy\)$/)
+})
+
+test('a 409 on reconcile\'s own write keeps the buffer instead of faking success', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = peekState('documents', [])
+
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'a-local' }, held[1]])
+  server.offline = false
+
+  // Another tab writes between reconcile's read and its write.
+  const realFetch = server.fetch
+  let raced = false
+  globalThis.fetch = async (url, init = {}) => {
+    if (!raced && (init.method === 'PUT') && String(url).endsWith('/state/documents')) {
+      raced = true
+      server.state.documents = [doc('a', 'a-v1'), doc('b', 'b-other-tab')]
+      server.state.__revision += 1
+    }
+    return realFetch(url, init)
+  }
+
+  await reconcile()
+  assert.ok(pendingKeys().includes('mdeditor:pending:documents'), 'the unaccepted merge stays buffered')
+
+  // The next successful reconcile (heal) applies it on top of the newer server state.
+  await reconcile()
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('a'), 'a-local', 'the offline edit survives')
+  assert.equal(byId.get('b'), 'b-other-tab', 'the other tab\'s write survives')
 })

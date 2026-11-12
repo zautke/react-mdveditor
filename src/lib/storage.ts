@@ -30,6 +30,14 @@ const DB_BASE = '/api/db'
 const PENDING_PREFIX = 'mdeditor:pending:'
 /** Ids the user deleted while offline; must not be resurrected by a merge. */
 const TOMBSTONE_KEY = 'mdeditor:pending:deletedIds'
+/**
+ * Buffer key (under PENDING_PREFIX) for the ids of documents this client actually
+ * changed since the server last confirmed them. The buffered `documents` value is the
+ * tab's whole list; without this set a merge cannot tell an edit from a stale copy.
+ */
+const DIRTY_KEY = 'dirtyIds'
+/** Last legacy (untracked) buffer, kept for manual recovery; outside PENDING_PREFIX so it is never merged. */
+const RECOVERED_KEY = 'mdeditor:recovered-buffer'
 
 /** Legacy pre-sidecar localStorage keys, imported once. */
 const LEGACY_PREFIX = 'mdeditor:'
@@ -57,6 +65,31 @@ let reconciling = false
 let serverRevision = 0
 /** Bumped whenever `cache` is wholesale replaced, so React can re-adopt it. */
 let revision = 0
+/** Each document as last read from or confirmed by the server, JSON by id: the base for dirty tracking. */
+let baseDocs = new Map<string, string>()
+
+/** Key-order-independent serialization: the host rebuilds documents with spreads, so property order is not a signal. */
+function docKey(d: PersistedDocument): string {
+  return JSON.stringify(d, Object.keys(d).sort())
+}
+
+/** cyrb53 string hash, hex. Sync and tiny; collisions only risk a spurious "(local copy)", never a lost edit being taken as unchanged in practice. */
+function fingerprint(s: string): string {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 2654435761)
+    h2 = Math.imul(h2 ^ c, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16)
+}
+
+function setBaseDocs(docs: unknown): void {
+  if (!Array.isArray(docs)) return
+  baseDocs = new Map((docs as PersistedDocument[]).map(d => [d.id, docKey(d)]))
+}
 
 const listeners = new Set<(s: StorageStatus) => void>()
 const stateListeners = new Set<() => void>()
@@ -84,6 +117,8 @@ export function __resetForTests(): void {
   reconciling = false
   serverRevision = 0
   revision = 0
+  baseDocs = new Map()
+  bufferSeq = 0
   listeners.clear()
   stateListeners.clear()
 }
@@ -143,14 +178,43 @@ export function peekState<T>(key: string, fallback: T): T {
 function publishState(next: Record<string, unknown>): void {
   cache = next
   serverRevision = typeof next.__revision === 'number' ? next.__revision : serverRevision
+  setBaseDocs(next.documents)
   revision += 1
   for (const listener of stateListeners) listener()
 }
 
 // ── Offline buffer (localStorage) ───────────────────────────────────
 
-function bufferWrite(key: string, value: unknown): void {
+/** Bumped on every documents buffer write, so an older save's success cannot clear a newer buffer. */
+let bufferSeq = 0
+
+/** `recomputeDirty`: rebuild the dirty record from scratch against the current base. */
+function bufferWrite(key: string, value: unknown, recomputeDirty = false): void {
   try {
+    if (key === 'documents' && Array.isArray(value)) {
+      bufferSeq += 1
+      // id → fingerprint of the server copy the edit started from ('' = no server copy).
+      // Keep the first base per id: later edits build on it until a save is confirmed.
+      // Written before the (large) documents value, so a quota failure on the list
+      // cannot leave a fresh list without its edit record.
+      const tracked = recomputeDirty ? {} : (bufferRead(DIRTY_KEY) as Record<string, string> | undefined)
+      // A documents buffer without a dirty record came from an older client. Our first
+      // dirty record would hide that, so stash its raw text for manual recovery first.
+      if (tracked === undefined) {
+        try {
+          const legacy = localStorage.getItem(PENDING_PREFIX + 'documents')
+          if (legacy !== null) localStorage.setItem(RECOVERED_KEY, legacy)
+        } catch {
+          // Quota: the stash is best effort and must not block the real buffer write.
+        }
+      }
+      const dirty = tracked ?? {}
+      for (const d of value as PersistedDocument[]) {
+        const base = baseDocs.get(d.id)
+        if (base !== docKey(d) && !(d.id in dirty)) dirty[d.id] = base === undefined ? '' : fingerprint(base)
+      }
+      localStorage.setItem(PENDING_PREFIX + DIRTY_KEY, JSON.stringify(dirty))
+    }
     localStorage.setItem(PENDING_PREFIX + key, JSON.stringify(value))
   } catch {
     // Quota exceeded — the user must know their work is no longer being captured.
@@ -303,6 +367,7 @@ export async function loadState<T>(key: string, fallback: T): Promise<T> {
 export async function saveState(key: string, value: unknown): Promise<void> {
   cache[key] = value
   bufferWrite(key, value)
+  const seq = bufferSeq
 
   if (!hydrateOk) {
     startHealing()
@@ -311,7 +376,14 @@ export async function saveState(key: string, value: unknown): Promise<void> {
 
   const ok = await putState(key, value)
   if (ok) {
-    clearBufferedKey(key)
+    if (key !== 'documents' || seq === bufferSeq) {
+      clearBufferedKey(key)
+    } else {
+      // A newer save buffered while this one was in flight. Keep its buffer, and
+      // re-derive its dirty record against the base this write just confirmed.
+      const pending = bufferRead('documents')
+      if (pending !== undefined) bufferWrite('documents', pending, true)
+    }
   } else {
     // Lost the server mid-session. Keep the buffered copy and heal.
     hydrateOk = false
@@ -348,6 +420,7 @@ async function putState(key: string, value: unknown): Promise<boolean> {
     if (resp.ok) {
       const parsed = (await resp.json().catch(() => null)) as { revision?: number } | null
       if (typeof parsed?.revision === 'number') serverRevision = parsed.revision
+      if (key === 'documents') setBaseDocs(value)
       return true
     }
     if (resp.status === 409) {
@@ -356,9 +429,12 @@ async function putState(key: string, value: unknown): Promise<boolean> {
       // Either way our view is the degraded one, so re-read and merge instead of
       // retrying. reconcile() itself writes, so it is re-entry guarded — without
       // that a persistently-rejected write would recurse forever.
+      // Inside reconcile's own write, the guard would make reconcile() return at once;
+      // reporting success then would let the caller drop a buffer the server never took.
+      if (reconciling) return false
       console.warn('[storage] write rejected (409); re-reading and merging server state')
       await reconcile()
-      return true
+      return hydrateOk
     }
     return false
   } catch {
@@ -369,6 +445,7 @@ async function putState(key: string, value: unknown): Promise<boolean> {
 function clearBufferedKey(key: string): void {
   try {
     localStorage.removeItem(PENDING_PREFIX + key)
+    if (key === 'documents') localStorage.removeItem(PENDING_PREFIX + DIRTY_KEY)
   } catch {
     // Ignore.
   }
@@ -390,11 +467,11 @@ function startHealing(): void {
       return
     }
 
-    publishState(server)
-    hydrateOk = true
+    // No publishState(server) here: React would adopt the server list and its debounced
+    // save could PUT it and drop the buffer before reconcile reads it. doReconcile does
+    // its own read, merge and publish.
     healDelay = HEAL_MIN_MS
     await reconcile()
-    setStatus('online')
   }
 
   healTimer = setTimeout(() => void attempt(), healDelay)
@@ -432,13 +509,40 @@ async function doReconcile(): Promise<void> {
 
   const serverDocs = (server.documents as PersistedDocument[] | undefined) ?? []
   const localDocs = bufferRead('documents') as PersistedDocument[] | undefined
+  // id → fingerprint of the server copy each local edit started from (see bufferWrite).
+  // Absent: a buffer from an older client, which cannot tell an edit from a stale copy.
+  const dirty = bufferRead(DIRTY_KEY) as Record<string, string> | undefined
+  let legacyBuffer: string | null = null
 
   if (localDocs) {
     const tombstones = readTombstones()
     const byId = new Map<string, PersistedDocument>()
+    const conflicts = new Map<string, PersistedDocument>()
+    if (dirty === undefined) {
+      console.warn('[storage] buffered documents carry no edit tracking; keeping the server state and stashing the buffer')
+      try { legacyBuffer = localStorage.getItem(PENDING_PREFIX + 'documents') } catch { legacyBuffer = null }
+    }
 
     for (const doc of serverDocs) byId.set(doc.id, doc)
-    for (const doc of localDocs) byId.set(doc.id, doc) // local edits win per id
+    // Three-way rule per id. A document the server lacks was created here: keep it.
+    // A document this client did not edit: the server copy wins. An edited one wins
+    // only if the server still holds the copy the edit started from; otherwise someone
+    // else changed it too, so keep theirs and add ours as a separate "(local copy)".
+    // An untouched document the server lacks was deleted elsewhere: do not resurrect it.
+    // An untracked (legacy) buffer cannot say what it created or edited, so it changes
+    // nothing; its raw text is stashed below for manual recovery.
+    for (const local of localDocs) {
+      if (dirty === undefined || !(local.id in dirty)) continue
+      const srv = byId.get(local.id)
+      if (!srv) { byId.set(local.id, local); continue } // created here, or edited here and deleted elsewhere: the edit wins
+      const srvKey = docKey(srv)
+      const localKey = docKey(local)
+      if (srvKey === localKey) continue
+      if (fingerprint(srvKey) === dirty[local.id]) { byId.set(local.id, local); continue }
+      // Id derived from content, so a repeated reconcile of the same buffer adds one copy, not two.
+      const copyId = `${local.id}-local-${fingerprint(localKey)}`
+      if (!byId.has(copyId)) conflicts.set(copyId, { ...local, id: copyId, title: `${String(local.title ?? '')} (local copy)` })
+    }
     for (const id of tombstones) byId.delete(id)
 
     // Preserve the local ordering the user sees, then append server-only documents.
@@ -452,7 +556,7 @@ async function doReconcile(): Promise<void> {
       const winner = byId.get(doc.id)
       if (winner && !seen.has(doc.id)) { ordered.push(winner); seen.add(doc.id) }
     }
-    merged.documents = ordered
+    merged.documents = [...ordered, ...conflicts.values()]
   }
 
   // Scalar keys: a buffered value is a newer user intent than the server's.
@@ -466,6 +570,9 @@ async function doReconcile(): Promise<void> {
   // write below is itself stale and bounces off the guard forever. Publishing also
   // notifies React so it adopts the merged list instead of re-sending its own.
   publishState(merged)
+  // The base is what the server holds, not the merge it has not accepted yet; a
+  // successful PUT below moves it to the merged list.
+  setBaseDocs(server.documents ?? [])
 
   // Push the merged result back, then drop the buffer.
   for (const key of LEGACY_KEYS) {
@@ -481,6 +588,11 @@ async function doReconcile(): Promise<void> {
 
   bufferClear()
   clearTombstones()
+  // An older client's buffer may hold an unsaved edit we could not identify. Keep it
+  // outside the pending namespace (never replayed) so nothing is silently destroyed.
+  if (legacyBuffer !== null) {
+    try { localStorage.setItem(RECOVERED_KEY, legacyBuffer) } catch { /* quota: best effort */ }
+  }
   setStatus('online')
 }
 

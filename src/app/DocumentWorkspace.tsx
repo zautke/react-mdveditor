@@ -561,6 +561,9 @@ function DocumentWorkspace() {
   // typing loses those edits. sendBeacon survives unload where fetch does not.
   useEffect(() => {
     const flushNow = () => {
+      // Before hydration `documents` is the empty initial list; flushing it would
+      // overwrite a real offline buffer.
+      if (!hydratedRef.current) return
       if (isUntouchedPlaceholder(documents)) return
       flushOnUnload('documents', documents)
       flushOnUnload('activeDocId', activeDocId)
