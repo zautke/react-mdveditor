@@ -25,6 +25,12 @@
  */
 
 const DB_BASE = '/api/db'
+/**
+ * Declared on every documents write; the sidecar refuses other values with 426 so an
+ * outdated tab cannot replace documents. Keep equal to STORAGE_PROTOCOL in
+ * db-sidecar/server.ts (parity-tested in db-sidecar/state-http.test.mjs).
+ */
+const STORAGE_PROTOCOL = 2
 
 /** Buffer for writes made while offline. Survives reload/close. */
 const PENDING_PREFIX = 'mdeditor:pending:'
@@ -414,7 +420,7 @@ async function putState(key: string, value: unknown): Promise<boolean> {
     // Echo the revision we last read. The server rejects the write if anyone else
     // has written since — the other tab's documents are not ours to delete.
     const body =
-      key === 'documents' ? { value, revision: serverRevision } : { value }
+      key === 'documents' ? { value, revision: serverRevision, client: STORAGE_PROTOCOL } : { value }
     const resp = await fetch(`${DB_BASE}/state/${encodeURIComponent(key)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -638,7 +644,7 @@ export function flushOnUnload(key: string, value: unknown): void {
   try {
     // Same revision guard as putState: a stale tab going hidden must not overwrite
     // documents another tab has written since.
-    const body = key === 'documents' ? { value, revision: serverRevision } : { value }
+    const body = key === 'documents' ? { value, revision: serverRevision, client: STORAGE_PROTOCOL } : { value }
     const blob = new Blob([JSON.stringify(body)], { type: 'application/json' })
     navigator.sendBeacon(`${DB_BASE}/state/${encodeURIComponent(key)}`, blob)
   } catch {

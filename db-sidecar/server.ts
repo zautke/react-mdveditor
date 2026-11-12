@@ -25,6 +25,9 @@ import {
 } from './db.ts'
 import { snapshotDir, startBackups } from './backup.ts'
 
+/** Storage protocol a client must declare to replace documents. Keep equal to STORAGE_PROTOCOL in src/lib/storage.ts (parity-tested). */
+export const STORAGE_PROTOCOL = 2
+
 const PORT = Number.parseInt(
   process.env.MDE_DB_SIDECAR_INTERNAL_PORT ?? process.env.MDE_DB_SIDECAR_PORT ?? '15280',
   10,
@@ -156,6 +159,14 @@ const server = createServer(async (req: IncomingMessage, res: ServerResponse) =>
         parsed = raw ? (JSON.parse(raw) as { value?: unknown; revision?: unknown }) : {}
       } catch {
         sendJson(res, 400, { error: 'Invalid JSON body' })
+        return
+      }
+      // Older clients merged their whole offline buffer over the server ("local wins
+      // per id") and reverted newer documents on page load (INC-2026-11-10). Only a
+      // client speaking the current storage protocol may replace documents; an old
+      // tab gets 426, goes offline and keeps its edits in its own buffer.
+      if (key === 'documents' && (parsed as { client?: unknown }).client !== STORAGE_PROTOCOL) {
+        sendJson(res, 426, { error: 'client outdated: reload the page', code: 'client_outdated' })
         return
       }
       // `revision` is optional: when present the documents write is conditional on

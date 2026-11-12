@@ -78,6 +78,7 @@ export async function startSidecar(opts = {}) {
     /** Write one key. `revision` makes a documents write conditional. */
     async putState(key, value, revision) {
       const body = revision === undefined ? { value } : { value, revision }
+      if (key === 'documents') body.client = 2 // storage protocol (server.ts STORAGE_PROTOCOL)
       const response = await fetch(`${baseUrl}/state/${encodeURIComponent(key)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },

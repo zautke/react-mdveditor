@@ -72,7 +72,7 @@ function makeServer(initial = {}) {
 
     if ((method === 'PUT' || method === 'POST') && key) {
       const body = JSON.parse(init.body)
-      server.writes.push({ key, value: body.value, revision: body.revision })
+      server.writes.push({ key, value: body.value, revision: body.revision, client: body.client })
 
       if (key === 'documents') {
         if (Array.isArray(body.value) && body.value.length === 0 &&
@@ -298,6 +298,15 @@ test('a successful write clears its buffered copy', async () => {
   await saveState('documents', [doc('a'), doc('b')])
 
   assert.equal(pendingKeys().includes('mdeditor:pending:documents'), false)
+})
+
+test('every documents write declares the storage protocol the sidecar requires', async () => {
+  const server = install(makeServer({ documents: [doc('a')] }))
+  await hydrateAll()
+  await saveState('documents', [doc('a'), doc('b')])
+  const docWrites = server.writes.filter(w => w.key === 'documents')
+  assert.ok(docWrites.length > 0)
+  assert.ok(docWrites.every(w => w.client === 2))
 })
 
 test('buffered offline work is flushed once the sidecar returns', async () => {

@@ -24,6 +24,35 @@ test('GET /state on a fresh database returns only the revision', async () => {
   }
 })
 
+test('a documents write without the current storage protocol is refused with 426 and changes nothing', async () => {
+  const sidecar = await startSidecar()
+  try {
+    await sidecar.putState('documents', [doc('kept')])
+    for (const client of [undefined, 1]) {
+      const response = await fetch(`${sidecar.baseUrl}/state/documents`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value: [doc('old-client')], ...(client === undefined ? {} : { client }) }),
+      })
+      assert.equal(response.status, 426, `client=${client}`)
+      assert.equal((await response.json()).code, 'client_outdated')
+    }
+    const { body } = await sidecar.getState()
+    assert.deepEqual(body.documents.map(d => d.id), ['kept'])
+  } finally {
+    await sidecar.close()
+  }
+})
+
+test('the client and the sidecar declare the same storage protocol', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const read = async rel => readFile(new URL(rel, import.meta.url), 'utf8')
+  const server = (await read('./server.ts')).match(/export const STORAGE_PROTOCOL = (\d+)/)?.[1]
+  const client = (await read('../src/lib/storage.ts')).match(/const STORAGE_PROTOCOL = (\d+)/)?.[1]
+  assert.ok(server, 'server.ts declares STORAGE_PROTOCOL')
+  assert.equal(client, server)
+})
+
 test('PUT /state/documents persists documents in order and bumps the revision', async () => {
   const sidecar = await startSidecar()
   try {
@@ -136,7 +165,7 @@ test('POST is accepted as a PUT alias for sendBeacon', async () => {
     const response = await fetch(`${sidecar.baseUrl}/state/documents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ value: [doc('beaconed')] }),
+      body: JSON.stringify({ value: [doc('beaconed')], client: 2 }),
     })
     assert.equal(response.status, 200)
 
@@ -239,7 +268,7 @@ test('PUT /state/documents stores a multi-byte character split across request ch
   const sidecar = await startSidecar()
   try {
     const content = 'range A1\u2013A4 \u2014 arrow \u2192 box \u2588 emoji \u{1F600} done'
-    const body = Buffer.from(JSON.stringify({ value: [{ ...doc('split'), content }] }), 'utf8')
+    const body = Buffer.from(JSON.stringify({ value: [{ ...doc('split'), content }], client: 2 }), 'utf8')
 
     // Split inside each multi-byte character (after its first byte and after its second).
     const splits = []
