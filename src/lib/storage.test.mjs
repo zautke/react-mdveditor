@@ -546,6 +546,37 @@ test('while the tab lives, its own offline edits are merged from memory even whe
   assert.equal(server.state.documents.find(d => d.id === 'a').content, 'a-edit')
 })
 
+test('one tab never has two documents writes in flight; rapid saves coalesce to the latest', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1')] }))
+  await hydrateAll()
+  const held = await loadState('documents', [])
+
+  // Slow PUTs (a 3.8 MB list took ~2.3 s live) so saves overlap.
+  const realFetch = server.fetch
+  let inFlight = 0
+  let maxInFlight = 0
+  let conflicts = 0
+  globalThis.fetch = async (url, init = {}) => {
+    const isDocPut = init.method === 'PUT' && String(url).endsWith('/state/documents')
+    if (isDocPut) { inFlight += 1; maxInFlight = Math.max(maxInFlight, inFlight); await new Promise(r => setTimeout(r, 30)) }
+    try {
+      const r = await realFetch(url, init)
+      if (isDocPut && r.status === 409) conflicts += 1
+      return r
+    } finally { if (isDocPut) inFlight -= 1 }
+  }
+
+  const saves = ['x1', 'x2', 'x3', 'x4'].map((c, i) =>
+    new Promise(r => setTimeout(r, i * 5)).then(() => saveState('documents', [{ ...held[0], content: c }])))
+  await Promise.all(saves)
+  await new Promise(r => setTimeout(r, 200))
+
+  assert.equal(maxInFlight, 1, 'never two documents PUTs at once')
+  assert.equal(conflicts, 0, 'a tab never 409s against itself')
+  assert.equal(server.state.documents[0].content, 'x4', 'the latest save wins')
+  assert.equal(pendingKeys().filter(k => k !== 'mdeditor:pending:owner').length, 0)
+})
+
 // Tabs of one origin share localStorage. Each tab is a separate module instance.
 async function openTab(name) {
   return import(`./storage.ts?tab=${name}-${Math.random()}`)

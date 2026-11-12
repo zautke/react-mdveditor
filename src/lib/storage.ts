@@ -144,6 +144,8 @@ export function __resetForTests(): void {
   baseDocs = new Map()
   baseOrder = []
   inflight = null
+  queuedDocs = null
+  docLaneBusy = false
   bufferSeq = 0
   listeners.clear()
   stateListeners.clear()
@@ -435,13 +437,43 @@ export async function saveState(key: string, value: unknown): Promise<void> {
     return
   }
 
+  if (key !== 'documents') {
+    await writeKey(key, value, seq)
+    return
+  }
+
+  // One documents write in flight per tab. A save arriving meanwhile is already
+  // buffered above; the lane sends only the latest one, after the current write, with
+  // the revision that write returned. Overlapping writes from one tab used to 409
+  // against each other and loop (a 3.8 MB PUT takes ~2.3 s; the host debounces 500 ms).
+  queuedDocs = { value, seq }
+  if (docLaneBusy) return
+  docLaneBusy = true
+  try {
+    while (queuedDocs !== null && hydrateOk) {
+      const next = queuedDocs
+      queuedDocs = null
+      await writeKey('documents', next.value, next.seq)
+    }
+  } finally {
+    docLaneBusy = false
+  }
+}
+
+/** Latest documents save waiting for the lane, with the buffer sequence it was written under. */
+let queuedDocs: { value: unknown; seq: number } | null = null
+let docLaneBusy = false
+
+async function writeKey(key: string, value: unknown, seq: number): Promise<void> {
   // Nothing to send: the list is exactly what the server last confirmed (typically the
   // host re-saving a list it just adopted). Writing it anyway bumps the revision and
   // makes every other open tab's next save bounce, which they answer the same way:
   // two tabs used to ping-pong 409s forever.
   if (key === 'documents' && Array.isArray(value) && sameAsBase(value as PersistedDocument[])) {
-    inflight = null
-    clearBufferedKey(key)
+    if (seq === bufferSeq) {
+      inflight = null
+      clearBufferedKey(key)
+    }
     return
   }
 
