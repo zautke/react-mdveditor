@@ -482,6 +482,20 @@ test('a legacy buffer without edit tracking changes nothing on the server and is
   assert.equal(store.getItem('mdeditor:recovered-buffer'), null, 'nothing large is left in localStorage')
 })
 
+test('an older client\'s buffered UI state does not override the server either', async () => {
+  const server = install(makeServer({ documents: [doc('a'), doc('b')], activeDocId: 'a', isExpanded: true }))
+  store.setItem('mdeditor:pending:documents', JSON.stringify([doc('a'), doc('b')]))
+  store.setItem('mdeditor:pending:activeDocId', JSON.stringify('b'))
+  store.setItem('mdeditor:pending:isExpanded', JSON.stringify(false))
+
+  await hydrateAll()
+
+  assert.equal(server.state.activeDocId, 'a')
+  assert.equal(server.state.isExpanded, true)
+  assert.equal(pendingKeys().length, 0)
+  await tick() // let the async recovery stash finish inside this test
+})
+
 test('a localStorage stash from an earlier build moves to IndexedDB on hydrate', async () => {
   install(makeServer({ documents: [doc('a')] }))
   store.setItem('mdeditor:recovered-buffer', 'old-stash')

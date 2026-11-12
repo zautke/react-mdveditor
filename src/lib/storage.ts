@@ -599,8 +599,10 @@ async function doReconcile(): Promise<void> {
     merged.documents = [...ordered, ...conflicts.values()]
   }
 
-  // Scalar keys: a buffered value is a newer user intent than the server's.
-  for (const key of ['activeDocId', 'isExpanded', 'userSettings']) {
+  // Scalar keys: a buffered value is a newer user intent than the server's, unless the
+  // buffer came from an older client (untracked documents): its scalars are as stale
+  // as its list, so the server's stand.
+  for (const key of legacyBuffer !== null ? [] : ['activeDocId', 'isExpanded', 'userSettings']) {
     const buffered = bufferRead(key)
     if (buffered !== undefined) merged[key] = buffered
   }
