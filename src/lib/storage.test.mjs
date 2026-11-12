@@ -508,6 +508,7 @@ test('an edit buffered while an earlier save is in flight survives that save\'s 
   assert.equal(byId.get('b'), 'b-typed-during-A', 'the edit made while save A was in flight survives')
   assert.equal(byId.get('a'), 'a-1')
   assert.equal(server.state.documents.length, 2, 'no spurious local copy')
+  assert.equal(pendingKeys().length, 0, 'once both saves landed, no buffer is left behind')
 })
 
 test('reconciling the same conflicting buffer twice adds one local copy, not two', async () => {

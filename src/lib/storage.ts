@@ -383,6 +383,9 @@ export async function saveState(key: string, value: unknown): Promise<void> {
       // re-derive its dirty record against the base this write just confirmed.
       const pending = bufferRead('documents')
       if (pending !== undefined) bufferWrite('documents', pending, true)
+      // Nothing differs from the confirmed base: the buffer adds nothing, drop it.
+      const left = bufferRead(DIRTY_KEY) as Record<string, string> | undefined
+      if (left !== undefined && Object.keys(left).length === 0) clearBufferedKey('documents')
     }
   } else {
     // Lost the server mid-session. Keep the buffered copy and heal.
