@@ -11,7 +11,7 @@
 - **Data.** Rev 4418, byte-identical to `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json` (U+FFFD 8249). The INC-2026-11-10 restore holds (RES-3).
   - Active doc is `doc-1783801804080-1`; it must go back to `doc-1793256858478-5` ("merlyn-astra#5") by UI (Ctrl+K).
 - **IN FLIGHT 1: storage per-tab buffer slots.** The fix is not written yet. An Opus review of `a7ec4c3` found two defects:
-  - **(🔴, reproduced)** One shared `mdeditor:pending:documents` slot means a closed tab's last edit is lost when another tab is open. The owner key stops clearing, not overwriting. Repro: scratchpad `repro-close-tab.mjs`; copy it into `storage.test.mjs`.
+  - **(🔴, reproduced)** One shared `mdeditor:pending:documents` slot means a closed tab's last edit is lost when another tab is open. The owner key stops clearing, not overwriting. Repro: `repro-close-tab.mjs` (in the tools folder below); copy it into `storage.test.mjs`.
   - **(🟡)** An online delete is resurrected by a 409 merge.
   - **Design** (agreed, to implement in `src/lib/storage.ts`):
     - Per-tab keys `pending:documents:<TAB_ID>` and `pending:dirtyIds:<TAB_ID>`; each tab writes and clears only its own.
@@ -19,7 +19,7 @@
     - Live tabs merge on the `storage` event for a new `pending:documents:*` key.
     - Three-way delete: an id in the base, missing from the own list, with the server copy equal to the base, is dropped.
     - `OWNER_KEY` is removed.
-  - TDD first. Repro scripts are in the session scratchpad: `repro-overlap2.mjs`, `repro-resurrect.mjs`, `repro-reconcile-409-heal.mjs`, `repro-close-tab.mjs`. Tests are currently 34/34; full gates are green at `5114862`.
+  - TDD first. Repro scripts (durable) are in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\tools\`. They import the worktree `storage.ts` by absolute URL: `repro-overlap2.mjs`, `repro-resurrect.mjs`, `repro-reconcile-409-heal.mjs`, `repro-close-tab.mjs`. Tests are currently 34/34; full gates are green at `5114862`.
 - **IN FLIGHT 2: empirical live gate, CSV + CM6** (`r2026-11-12-empirical-live-csv-cm6`, agent stopped by the usage limit).
   - Worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-csv-cm6`: `959774b` + `f5f0b09` (cherry-pick of `a7ec4c3`) + uncommitted plugin files. A durable copy is in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\emp-live-csv-cm6-files\`.
   - Plugin gates were all green (test:preview 83/83, build, parity, sanctioned-edits). The live run was blocked by the storage self-race, which is now fixed in `5114862` and NOT yet cherry-picked.
