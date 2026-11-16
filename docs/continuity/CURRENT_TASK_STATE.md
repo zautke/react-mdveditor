@@ -1,5 +1,33 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-16: session 02c8a0e9 paused (subagents hit usage limit 2026-11-12 ~02:01Z)
+
+- **Branch.** `fix/doctype-plugin-hardening` at `5114862`, pushed, draft PR #8.
+- **Containers (lead-verified 2026-11-16).** db-sidecar, frontend-prod and frontend-dev all run this worktree.
+  - frontend-dev was found running from the MAIN checkout. It had been recreated ~20 h earlier; the cause was not verified.
+  - The old client was refused by the sidecar's 426 gate: no data harm, but 5250 could not save.
+  - The lead rebuilt frontend-dev from this worktree on 2026-11-16. Served `storage.ts` contains `docLaneBusy`.
+  - Rule unchanged: never rebuild any of the three from main before PR #8 merges.
+- **Data.** Rev 4418, byte-identical to `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json` (U+FFFD 8249). The INC-2026-11-10 restore holds (RES-3).
+  - Active doc is `doc-1783801804080-1`; it must go back to `doc-1793256858478-5` ("merlyn-astra#5") by UI (Ctrl+K).
+- **IN FLIGHT 1: storage per-tab buffer slots.** The fix is not written yet. An Opus review of `a7ec4c3` found two defects:
+  - **(🔴, reproduced)** One shared `mdeditor:pending:documents` slot means a closed tab's last edit is lost when another tab is open. The owner key stops clearing, not overwriting. Repro: scratchpad `repro-close-tab.mjs`; copy it into `storage.test.mjs`.
+  - **(🟡)** An online delete is resurrected by a 409 merge.
+  - **Design** (agreed, to implement in `src/lib/storage.ts`):
+    - Per-tab keys `pending:documents:<TAB_ID>` and `pending:dirtyIds:<TAB_ID>`; each tab writes and clears only its own.
+    - Foreign slots (closed tabs, previous loads, the legacy shared key) are merged with the same three-way rule, foreign first and own last. A foreign slot is deleted only if it is unchanged since it was read.
+    - Live tabs merge on the `storage` event for a new `pending:documents:*` key.
+    - Three-way delete: an id in the base, missing from the own list, with the server copy equal to the base, is dropped.
+    - `OWNER_KEY` is removed.
+  - TDD first. Repro scripts are in the session scratchpad: `repro-overlap2.mjs`, `repro-resurrect.mjs`, `repro-reconcile-409-heal.mjs`, `repro-close-tab.mjs`. Tests are currently 34/34; full gates are green at `5114862`.
+- **IN FLIGHT 2: empirical live gate, CSV + CM6** (`r2026-11-12-empirical-live-csv-cm6`, agent stopped by the usage limit).
+  - Worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-csv-cm6`: `959774b` + `f5f0b09` (cherry-pick of `a7ec4c3`) + uncommitted plugin files. A durable copy is in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\emp-live-csv-cm6-files\`.
+  - Plugin gates were all green (test:preview 83/83, build, parity, sanctioned-edits). The live run was blocked by the storage self-race, which is now fixed in `5114862` and NOT yet cherry-picked.
+  - Evidence: `docs/browser-runs/2026-11-12-empirical-live-csv-cm6/` (60 files, no run.md yet; durable mirror under `session-02c8a0e9\browser-runs\`). No ledger block yet.
+  - Next: finish the per-tab fix, cherry-pick `5114862` plus that fix into the emp worktree, swap, run the live CSV + CM6 acceptance with TWO tabs, restore to THIS worktree (lead override), then write run.md and the ledger.
+- **Then.** Review round 13 (rounds 10–12: 85/88/80 → 88/88/85 → 86/88/88), the verbatim kb copy of the spec, the release (1.1.0 plus CHANGELOG, bots, merge), and close PR #7 on merge (user-approved). After the merge, rebuild all 3 containers from main and re-run the cold-load check to move INC-2026-11-10 to RES-4/5. Then user priorities 2 and 3.
+- **Spec doc follow-up.** Reviewers asked that the step 3 "restore to main" in § 7.10 note that a pending fix may require restoring to another checkout. That is optional.
+
 ## Resume — 2026-11-12 ~01:30Z: session 02c8a0e9 continued
 
 - **Containers.** db-sidecar, frontend-dev and frontend-prod (5200) all run this worktree (last deploy at `b894425`). Do NOT rebuild any of them from the main checkout before PR #8 merges. The old client replays stale localStorage buffers, and it reverted the incident restore twice. After the merge, rebuild all three from main.
