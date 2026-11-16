@@ -589,8 +589,10 @@ function DocumentWorkspace() {
       // overwrite a real offline buffer.
       if (!hydratedRef.current) return
       if (isUntouchedPlaceholder(documents)) return
-      lastSavedRef.current = new Map(documents.map(d => [d.id, d]))
-      flushOnUnload('documents', documents)
+      // The ref, not the closure's list: see the debounced save.
+      const latest = documentsRef.current
+      lastSavedRef.current = new Map(latest.map(d => [d.id, d]))
+      flushOnUnload('documents', latest)
       flushOnUnload('activeDocId', activeDocId)
     }
     // `pagehide`/`beforeunload` fire unconditionally: the visibility guard belongs

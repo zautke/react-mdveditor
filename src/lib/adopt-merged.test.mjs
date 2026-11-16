@@ -77,6 +77,22 @@ test('one conflict gives one copy: storage\'s copy takes the newer text', () => 
   const typing = { ...was, content: 'x0-A1-A2' }
   const merged = [doc('x', 'x0-B'), doc('x-local-abc', 'x0-A1', 'x (local copy)')]
   const { next, saved } = adoptMerged(merged, [typing], new Map([['x', was]]))
-  assert.deepEqual(next.map(d => [d.id, d.content]), [['x', 'x0-B'], ['x-local-abc', 'x0-A1-A2']])
+  assert.deepEqual(next.map(d => [d.id, d.content, d.title]), [['x', 'x0-B', 'x'], ['x-local-abc', 'x0-A1-A2', 'x (local copy)']])
   assert.notEqual(saved.get('x-local-abc'), next[1], 'the refreshed copy still counts as unsaved')
+})
+// Round 3 of the review (b6af62b).
+
+test('a change to metadata alone (saved to a file) is an edit and survives a merge', () => {
+  const was = { ...doc('n', 'text', 'notes.md'), persistedToFileSystem: false }
+  const local = { ...was, persistedToFileSystem: true, filePath: 'notes.md' }
+  const { next } = adoptMerged([{ ...was }], [local], new Map([['n', was]]))
+  assert.equal(next[0], local)
+})
+
+test('the refreshed copy carries an unsaved rename too', () => {
+  const was = doc('x', 'v1', 'Plan')
+  const local = { ...was, content: 'v2', title: 'Plan 2026' }
+  const merged = [doc('x', 'theirs', 'Plan'), doc('x-local-abc', 'v1', 'Plan (local copy)')]
+  const { next } = adoptMerged(merged, [local], new Map([['x', was]]))
+  assert.deepEqual([next[1].id, next[1].content, next[1].title], ['x-local-abc', 'v2', 'Plan 2026 (local copy)'])
 })
