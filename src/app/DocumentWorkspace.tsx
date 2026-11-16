@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { loadState, saveState, subscribeToState, peekState, markDeleted, flushOnUnload } from '@/lib/storage'
+import { adoptMerged } from '@/lib/adopt-merged'
 import { documentTypeRegistry, DOCUMENT_GROUPS, FALLBACK_KIND } from '@/lib/document-types'
 import { validateFile } from '@/lib/file-validation'
 import { UrlInputModal } from '@/components/markdown/UrlInputModal'
@@ -324,6 +325,12 @@ function DocumentWorkspace() {
   // Gates the persistence effects so the initial defaults aren't written back
   // before the sidecar has hydrated real state (which would clobber the DB).
   const hydratedRef = useRef(false)
+  // The latest rendered list, and each document exactly as last handed to storage (or
+  // adopted from it). A document object that differs from its entry here holds an edit
+  // storage has not seen; adopting a merge must not overwrite it.
+  const documentsRef = useRef<EditorDocument[]>([])
+  const lastSavedRef = useRef(new Map<string, EditorDocument>())
+  useEffect(() => { documentsRef.current = documents }, [documents])
 
   // Id of an untouched first-run placeholder, if we had to invent one because
   // hydration found nothing. While the list is exactly that one pristine document
@@ -371,7 +378,10 @@ function DocumentWorkspace() {
     if (!hydratedRef.current) return
     if (isUntouchedPlaceholder(documents)) return
     placeholderIdRef.current = null
-    const timer = setTimeout(() => { void saveState('documents', documents) }, 500)
+    const timer = setTimeout(() => {
+      lastSavedRef.current = new Map(documents.map(d => [d.id, d]))
+      void saveState('documents', documents)
+    }, 500)
     return () => clearTimeout(timer)
   }, [documents])
 
@@ -495,11 +505,13 @@ function DocumentWorkspace() {
       if (cancelled) return
       if (savedDocs.length > 0) {
         // Migration: backfill `kind` for documents saved before the registry existed.
-        setDocuments(savedDocs.map(doc => ({
+        const loaded = savedDocs.map(doc => ({
           ...doc,
           kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
           persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
-        })))
+        }))
+        lastSavedRef.current = new Map(loaded.map(d => [d.id, d]))
+        setDocuments(loaded)
         // A missing or stale active id would leave no tab selected and no panel rendered.
         setActiveDocId(savedDocs.some(doc => doc.id === savedActive) ? savedActive : (savedDocs[0]?.id ?? ''))
       } else {
@@ -549,11 +561,20 @@ function DocumentWorkspace() {
     return subscribeToState(() => {
       const merged = peekState<EditorDocument[]>('documents', [])
       if (merged.length === 0) return
-      setDocuments(merged.map(doc => ({
-        ...doc,
-        kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
-        persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
-      })))
+      // Per document, keeping what storage has not seen (see adoptMerged).
+      const adopted = adoptMerged(
+        merged.map(doc => ({
+          ...doc,
+          kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
+          persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
+        })),
+        documentsRef.current,
+        lastSavedRef.current,
+        placeholderIdRef.current,
+      )
+      lastSavedRef.current = adopted.saved
+      documentsRef.current = adopted.next
+      setDocuments(adopted.next)
     })
   }, [])
 
@@ -565,6 +586,7 @@ function DocumentWorkspace() {
       // overwrite a real offline buffer.
       if (!hydratedRef.current) return
       if (isUntouchedPlaceholder(documents)) return
+      lastSavedRef.current = new Map(documents.map(d => [d.id, d]))
       flushOnUnload('documents', documents)
       flushOnUnload('activeDocId', activeDocId)
     }

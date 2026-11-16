@@ -34,7 +34,7 @@ const STORAGE_PROTOCOL = 2
 
 /** Buffer for writes made while offline. Survives reload/close. */
 const PENDING_PREFIX = 'mdeditor:pending:'
-/** Ids the user deleted while offline; must not be resurrected by a merge. */
+/** Tombstone list written by earlier builds; only ever removed now (see markDeleted). */
 const TOMBSTONE_KEY = 'mdeditor:pending:deletedIds'
 /**
  * Each tab buffers its unconfirmed documents edits under its own key, SLOT_PREFIX + tab
@@ -92,8 +92,10 @@ interface Slot {
   docs: PersistedDocument[]
   /** id → fingerprint of the server copy the edit started from ('' = created here). */
   dirty: Record<string, string>
-  /** id → fingerprint of the server copy the tab removed. */
+  /** id → fingerprint of the server copy the tab removed ('' = created here). */
   deleted: Record<string, string>
+  /** id → fingerprints of every version the tab buffered since its last confirmed save (see ownVersions). */
+  versions?: Record<string, string[]>
 }
 /**
  * This tab's latest unconfirmed documents list and its edit record. A merge uses this
@@ -109,13 +111,27 @@ const OWN_SLOT = SLOT_PREFIX + Math.random().toString(36).slice(2)
 let closed: Record<string, string> = {}
 /**
  * Fingerprints of every version of a document this tab buffered since the server last
- * confirmed it. Another tab may merge this tab's slot and push one of them; finding it
+ * confirmed it. Another tab may merge this tab's slot and push one of them, and an
+ * unload beacon may be accepted without this tab learning of it; finding such a version
  * on the server is then this tab's own edit arriving early, not someone else's change.
+ * Cleared on confirmation, or a long-saved version would count as "own" for ever.
  */
 let ownVersions = new Map<string, Set<string>>()
 
 function toSlot(own: NonNullable<typeof inflight>): Slot {
-  return { order: own.docs.map(d => d.id), docs: own.docs.filter(d => d.id in own.dirty), dirty: own.dirty, deleted: own.deleted }
+  const versions: Record<string, string[]> = {}
+  for (const id of [...Object.keys(own.dirty), ...Object.keys(own.deleted)]) {
+    const mine = ownVersions.get(id)
+    if (mine) versions[id] = [...mine]
+  }
+  return { order: own.docs.map(d => d.id), docs: own.docs.filter(d => d.id in own.dirty), dirty: own.dirty, deleted: own.deleted, versions }
+}
+
+/** The server confirmed this tab's latest list (or it equals what the server holds): nothing is pending. */
+function confirmOwn(): void {
+  inflight = null
+  ownVersions = new Map()
+  clearBufferedKey('documents')
 }
 
 /** Key-order-independent serialization: the host rebuilds documents with spreads, so property order is not a signal. */
@@ -304,16 +320,18 @@ function bufferWrite(key: string, value: unknown, recomputeDirty = false): void 
       }
       for (const id of Object.keys(dirty)) if (!ids.has(id)) delete dirty[id]
       for (const [id, base] of Object.entries(closed)) {
-        if (!baseDocs.has(id)) delete closed[id]
+        if (!baseDocs.has(id) && !ownVersions.has(id)) delete closed[id]
         else if (!ids.has(id) && !(id in deleted)) deleted[id] = base
       }
       // Memory first: a quota failure below must not lose the edit while the tab lives.
       // The slot is one value, so a failed write leaves the previous, consistent one.
       inflight = { docs: list, dirty, deleted }
       localStorage.setItem(OWN_SLOT, JSON.stringify(toSlot(inflight)))
-      return
+    } else {
+      localStorage.setItem(PENDING_PREFIX + key, JSON.stringify(value))
     }
-    localStorage.setItem(PENDING_PREFIX + key, JSON.stringify(value))
+    // The backup works again (e.g. a smaller write after a quota failure).
+    if (status === 'buffer-full') setStatus(hydrateOk ? 'online' : 'offline')
   } catch {
     // Quota exceeded — the user must know their work is no longer being captured.
     setStatus('buffer-full')
@@ -380,27 +398,19 @@ if (typeof addEventListener === 'function') {
 /**
  * Record a document the user closed, so a merge cannot resurrect it.
  *
- * Always: the close is noted with the server copy it applied to, and the next buffered
- * list carries it (see `closed`); a merge then drops the document only if nobody
- * changed it since. Offline, additionally a tombstone, which deletes unconditionally.
+ * The close is noted with the server copy it applied to, and the next buffered list
+ * carries it (see `closed`); a merge then drops the document only if nobody changed it
+ * since. A document this tab created (no server copy known) is matched by its own
+ * buffered versions instead.
  *
- * The tombstone is offline only, deliberately. A delete made while online is already persisted by
- * the `saveState('documents', …)` that follows it, so the tombstone would be pure
- * downside: tombstones were previously cleared only inside `doReconcile`, so a
- * healthy session accumulated every id the user had ever closed and the first
- * reconcile after any blip deleted all of them from the server.
+ * Earlier builds kept a shared, unconditional tombstone list for offline deletes. It
+ * deleted a document another tab had edited meanwhile, so it is no longer written or
+ * applied; a leftover list is removed on hydrate.
  */
 export function markDeleted(id: string): void {
   const base = baseDocs.get(id)
   if (base !== undefined) closed[id] = fingerprint(base)
-  if (hydrateOk) return
-  try {
-    const ids = new Set((bufferRead('deletedIds') as string[] | undefined) ?? [])
-    ids.add(id)
-    localStorage.setItem(TOMBSTONE_KEY, JSON.stringify([...ids]))
-  } catch {
-    // Best-effort.
-  }
+  else if (ownVersions.has(id)) closed[id] = ''
 }
 
 function clearTombstones(): void {
@@ -410,16 +420,6 @@ function clearTombstones(): void {
     // Best-effort.
   }
 }
-
-function readTombstones(): Set<string> {
-  try {
-    const raw = localStorage.getItem(TOMBSTONE_KEY)
-    return new Set(raw ? (JSON.parse(raw) as string[]) : [])
-  } catch {
-    return new Set()
-  }
-}
-
 // ── Hydration ───────────────────────────────────────────────────────
 
 /**
@@ -556,28 +556,26 @@ async function writeKey(key: string, value: unknown, seq: number): Promise<void>
   // host re-saving a list it just adopted). Writing it anyway bumps the revision and
   // makes every other open tab's next save bounce, which they answer the same way:
   // two tabs used to ping-pong 409s forever.
-  if (key === 'documents' && Array.isArray(value) && sameAsBase(value as PersistedDocument[])) {
-    if (seq === bufferSeq) {
-      inflight = null
-      clearBufferedKey(key)
-    }
+  // Not skipped while a close is pending: the list can equal the base and the server
+  // still hold the closed document (created here, saved by an unload beacon).
+  if (key === 'documents' && Array.isArray(value) && sameAsBase(value as PersistedDocument[]) &&
+      Object.keys(inflight?.deleted ?? {}).length === 0) {
+    if (seq === bufferSeq) confirmOwn()
     return
   }
 
   const ok = await putState(key, value)
   if (ok) {
-    if (key !== 'documents' || seq === bufferSeq) {
-      if (key === 'documents') inflight = null
+    if (key !== 'documents') {
       clearBufferedKey(key)
+    } else if (seq === bufferSeq) {
+      confirmOwn()
     } else if (inflight) {
       // A newer save buffered while this one was in flight. Keep it, and re-derive its
       // dirty record against the base this write just confirmed.
       bufferWrite('documents', inflight.docs, true)
       // Nothing differs from the confirmed base: the buffer adds nothing, drop it.
-      if (sameAsBase(inflight.docs)) {
-        inflight = null
-        clearBufferedKey('documents')
-      }
+      if (sameAsBase(inflight.docs)) confirmOwn()
     }
   } else {
     // Lost the server mid-session. Keep the buffered copy and heal.
@@ -626,7 +624,7 @@ async function putState(key: string, value: unknown): Promise<boolean> {
       // that a persistently-rejected write would recurse forever.
       // Inside reconcile's own write, the guard would make reconcile() return at once;
       // reporting success then would let the caller drop a buffer the server never took.
-      if (reconciling) return false
+      if (reconciling) { mergeConflict = true; return false }
       console.warn('[storage] write rejected (409); re-reading and merging server state')
       await reconcile()
       return hydrateOk
@@ -684,11 +682,23 @@ export async function reconcile(): Promise<void> {
   if (reconciling) return
   reconciling = true
   try {
-    await doReconcile()
+    // Someone else wrote between the merge's read and its write: read and merge again.
+    // That is contention, not an outage; only repeated losses fall back to the heal loop.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      mergeConflict = false
+      await doReconcile()
+      if (!mergeConflict) return
+    }
+    hydrateOk = false
+    setStatus('offline')
+    startHealing()
   } finally {
     reconciling = false
   }
 }
+
+/** Set when the merge's own write was refused as stale (409). */
+let mergeConflict = false
 
 async function doReconcile(): Promise<void> {
   const server = await fetchState()
@@ -724,10 +734,10 @@ async function doReconcile(): Promise<void> {
     // A removed one goes only if nobody changed it since. Documents a tab did not touch
     // are not in its slot: the server copy stands, and one deleted elsewhere stays gone.
     for (const layer of layers) {
-      // The copy the edit started from, or (own layer) an earlier version of the same edit.
+      // The copy the edit started from, or an earlier version of the same tab's edit.
       const isBase = (id: string, key: string, base: string): boolean => {
         const fp = fingerprint(key)
-        return fp === base || (layer === ownLayer && ownVersions.get(id)?.has(fp) === true)
+        return fp === base || layer.versions?.[id]?.includes(fp) === true
       }
       for (const [id, base] of Object.entries(layer.deleted ?? {})) {
         const current = byId.get(id)
@@ -746,7 +756,6 @@ async function doReconcile(): Promise<void> {
         if (!byId.has(copyId)) conflicts.set(copyId, { ...local, id: copyId, title: `${String(local.title ?? '')} (local copy)` })
       }
     }
-    for (const id of readTombstones()) byId.delete(id)
 
     // This tab's ordering first (the one the user sees), then the server's, then what
     // only other tabs' slots hold. A slot left behind never re-orders the server's list.
@@ -785,6 +794,7 @@ async function doReconcile(): Promise<void> {
     }
     const ok = await putState(key, merged[key])
     if (!ok) {
+      if (mergeConflict) return
       hydrateOk = false
       setStatus('offline')
       startHealing()
@@ -804,8 +814,10 @@ async function doReconcile(): Promise<void> {
     // The buffer is advisory once the server holds the merge.
   }
   if (own && inflight === own) {
-    inflight = null
-    clearBufferedKey('documents')
+    confirmOwn()
+    // A save queued for the lane is this same list, now merged and pushed; sending it
+    // raw would put the pre-merge list back over the merge.
+    queuedDocs = null
   }
   for (const key of ['activeDocId', 'isExpanded', 'userSettings']) clearBufferedKey(key)
   clearTombstones()

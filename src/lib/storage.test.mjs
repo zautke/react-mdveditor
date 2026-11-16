@@ -23,6 +23,7 @@ import {
   peekState,
   reconcile,
   saveState,
+  subscribe,
   subscribeToState,
 } from './storage.ts'
 
@@ -288,8 +289,8 @@ test('a client that never read the server cannot overwrite a same-id server docu
 
 test('a document deleted offline is not resurrected by the merge', async () => {
   const server = install(makeServer({ documents: [doc('keep'), doc('drop')] }))
-  server.offline = true
   await hydrateAll()
+  server.offline = true
 
   markDeleted('drop')
   await saveState('documents', [doc('keep')])
@@ -802,11 +803,13 @@ test('a 409 on reconcile\'s own write keeps the buffer instead of faking success
     return realFetch(url, init)
   }
 
+  // The refused merge is not reported as done: it is read and merged again, on top of
+  // the newer server state, without dropping to offline.
+  const statuses = []
+  const off = subscribe(s => statuses.push(s))
   await reconcile()
-  assert.equal(slotKeys().length, 1, 'the unaccepted merge stays buffered')
-
-  // The next successful reconcile (heal) applies it on top of the newer server state.
-  await reconcile()
+  off()
+  assert.deepEqual(statuses, ['online'], 'contention is not an outage: no second drop to offline')
   const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
   assert.equal(byId.get('a'), 'a-local', 'the offline edit survives')
   assert.equal(byId.get('b'), 'b-other-tab', 'the other tab\'s write survives')
@@ -959,4 +962,116 @@ test('a tracked shared buffer from the previous build is merged as edits, then r
 
   assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'a-edit'], ['b', 'b-v2']])
   assert.equal(pendingKeys().length, 0)
+})
+// ── Review of 53b56c0 (Opus, 2026-11-16) ────────────────────────────
+
+test('a document closed offline survives when another tab edited it meanwhile', async () => {
+  const server = install(makeServer({ documents: [doc('a'), doc('b', 'b-v1')] }))
+  const A = await openTab('tomb-A')
+  const B = await openTab('tomb-B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldA = A.peekState('documents', []).map(d => ({ ...d }))
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+  server.offline = true
+  A.markDeleted('b')
+  await A.saveState('documents', [heldA[0]])
+  withBeacon(() => B.flushOnUnload('documents', [heldB[0], { ...heldB[1], content: 'b-edit-offline' }]))
+  server.offline = false
+  await A.reconcile()
+
+  assert.equal(server.state.documents.find(d => d.id === 'b')?.content, 'b-edit-offline',
+    'an unconditional tombstone used to delete the other tab\'s edit')
+})
+
+test('a save queued behind a bounced write is not sent raw over the merge', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a0'), doc('b', 'b0')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  // Another tab edits b, so this tab's first PUT bounces; a newer save queues meanwhile.
+  server.state.documents = [doc('a', 'a0'), doc('b', 'b-edit')]
+  server.state.__revision += 1
+  const realFetch = server.fetch
+  const seenB = []
+  let queued
+  globalThis.fetch = async (url, init = {}) => {
+    const isPut = init.method === 'PUT' && String(url).endsWith('/state/documents')
+    if (isPut && !queued) queued = saveState('documents', [{ ...held[0], content: 'a2' }, held[1]])
+    const r = await realFetch(url, init)
+    if (isPut && r.ok) seenB.push(server.state.documents.find(d => d.id === 'b').content)
+    return r
+  }
+  await saveState('documents', [{ ...held[0], content: 'a1' }, held[1]])
+  await queued
+
+  assert.deepEqual([...new Set(seenB)], ['b-edit'], 'the other tab\'s confirmed edit is never put back to b0')
+  assert.equal(server.state.documents.find(d => d.id === 'a').content, 'a2')
+})
+
+test('a document created here, saved by an accepted beacon, then closed, stays closed', async () => {
+  const server = install(makeServer({ documents: [doc('a')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  // The beacon is accepted, but this tab never learns of it.
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon: () => {
+    server.state.documents = [doc('a'), doc('n')]
+    server.state.__revision += 1
+    return true
+  } } })
+  try { flushOnUnload('documents', [held[0], doc('n')]) } finally { if (original) Object.defineProperty(globalThis, 'navigator', original) }
+
+  markDeleted('n')
+  await saveState('documents', [held[0]])
+
+  assert.deepEqual(server.state.documents.map(d => d.id), ['a'])
+  assert.equal(pendingKeys().length, 0)
+})
+
+test('a closed tab\'s slot recognises its own earlier version that another tab already pushed', async () => {
+  const server = install(makeServer({ documents: [doc('a'), doc('b', 'b0')] }))
+  const A = await openTab('ver-A')
+  const B = await openTab('ver-B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+  server.offline = true
+  await B.saveState('documents', [heldB[0], { ...heldB[1], content: 'b1' }])
+  server.offline = false
+  await A.reconcile() // pushes B's b1
+  withBeacon(() => B.flushOnUnload('documents', [heldB[0], { ...heldB[1], content: 'b2' }])) // B types on, then closes
+  await A.reconcile()
+
+  assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'content-a'], ['b', 'b2']], 'the latest text wins; no local copy')
+})
+
+test('a confirmed version stops counting as this tab\'s own', async () => {
+  const server = install(makeServer({ documents: [doc('x', 'V0')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  await saveState('documents', [{ ...held[0], content: 'V1' }]) // confirmed
+  // Elsewhere: V1 → V2 → back to V1. This tab still shows V1 and edits it... from V2's point of view
+  // nothing is lost; but an edit made here on a superseded V2 must not win silently.
+  server.state.documents = [doc('x', 'V2')]
+  server.state.__revision += 1
+  await reconcile()                                            // adopts V2
+  server.state.documents = [doc('x', 'V1')]
+  server.state.__revision += 1
+  await saveState('documents', [{ ...held[0], content: 'V2+A' }])
+
+  assert.equal(server.state.documents.find(d => d.id === 'x').content, 'V1', 'the other writer\'s change stays')
+  assert.ok(server.state.documents.some(d => d.content === 'V2+A' && /\(local copy\)$/.test(d.title)))
+})
+
+test('buffer-full clears once a buffer write succeeds again', async () => {
+  install(makeServer({ documents: [doc('a', 'a-v1')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  const realSet = store.setItem.bind(store)
+  store.setItem = (k, v) => { if (isSlot(k)) throw new Error('QuotaExceededError'); realSet(k, v) }
+  await saveState('documents', [{ ...held[0], content: 'a-1' }])
+  assert.equal(getStatus(), 'buffer-full')
+  store.setItem = realSet
+  await saveState('documents', [{ ...held[0], content: 'a-2' }])
+  assert.equal(getStatus(), 'online')
 })
