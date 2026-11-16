@@ -1,5 +1,18 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-16 ~23:20Z: storage per-tab slots done; CSV + CM6 live gate running
+
+- **Branch.** `fix/doctype-plugin-hardening` at `13cbe38`, pushed, draft PR #8.
+- **Storage per-tab buffer slots: DONE.** Commits `53b56c0`, `b203c0d`, `b6af62b`, `8aa32a0`, `13cbe38`. Independent Opus review, four rounds (FAIL, FAIL, FAIL, PASS). Gates: tests 91/27/67, typecheck, lint, build.
+  - `src/lib/storage.ts`: one slot per tab (`mdeditor:pending:documents:<tab>`, changed documents only), foreign slots merged first, stale-slot merge after 10 s, close record instead of tombstones, slot `versions`, bounded re-merge on a 409.
+  - `src/lib/adopt-merged.ts` (new) + `DocumentWorkspace.tsx`: a published merge is adopted per document; unsaved typing is kept.
+  - Reviewer's repro scripts: `C:\Users\me\AppData\Local\Temp\storage-review\` (temp; the cases that matter are unit tests now).
+  - Residual, unproven: Chromium's 64 KiB beacon limit (a close always leaves a slot; the design relies on the stale-slot merge); copy ids use `Date.now()`.
+- **Containers.** All run this worktree at `13cbe38`, except frontend-dev while the live gate runs (emp worktree; the agent restores it here).
+- **Why frontend-dev kept reverting to main: found.** The `DockerWatchdog` task runs `compose up -d` with the stack files in `C:\Users\me\.agents\local\docker-watchdog.json` after each Docker Desktop restart; they pointed at the main checkout. Now they point at this worktree (backup `docker-watchdog.json.bak-2026-11-16-pre-pr8`). **At release: point them back at `C:\Users\me\dev\mdeditor`.** Docker Desktop restarted 4 times on 2026-11-15/16; kb incident `INC-2026-11-009` (SEV-5, RES-2, wedge cause unknown).
+- **Data.** Byte-identical to `baseline-4266.json` (U+FFFD 8249) after the deploy.
+- **Running.** Agent `empirical-live-csv-cm6-2` (live-qa, opus), run `r2026-11-16-empirical-live-csv-cm6`: CSV + CM6 acceptance and the two-tab storage proof on 5250 from worktree `emp-live-csv-cm6` (`13cbe38` + uncommitted plugin files), then cleanup, active doc back to `merlyn-astra#5`, restore of frontend-dev to this worktree, run.md, ledger.
+- **Then.** Review round 13 (bar 90), verbatim kb copy of the spec and the two deprecations, release 1.1.0 (CHANGELOG, bots, merge, close PR #7, rebuild all 3 from main, watchdog back to main, cold-load check, INC-2026-11-10 to RES-4/5), user priorities 2 and 3.
 ## Resume — 2026-11-16: session 02c8a0e9 paused (subagents hit usage limit 2026-11-12 ~02:01Z)
 
 - **Branch.** `fix/doctype-plugin-hardening` at `5114862`, pushed, draft PR #8.
