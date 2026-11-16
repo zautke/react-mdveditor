@@ -16,6 +16,7 @@ import {
   __resetForTests,
   flushOnUnload,
   getStateRevision,
+  getStatus,
   hydrateAll,
   loadState,
   markDeleted,
@@ -156,6 +157,9 @@ function install(server) {
 const pendingKeys = () =>
   Array.from({ length: store.length }, (_, i) => store.key(i))
     .filter(k => k.startsWith('mdeditor:pending:'))
+/** Per-tab documents buffers (one key per tab). */
+const slotKeys = () => pendingKeys().filter(k => k.startsWith('mdeditor:pending:documents:'))
+const isSlot = k => k.startsWith('mdeditor:pending:documents:')
 
 // ── Hydration ───────────────────────────────────────────────────────
 
@@ -196,7 +200,7 @@ test('an offline client buffers locally and never writes to the database', async
   await saveState('documents', [doc('local-edit')])
 
   assert.equal(server.writes.length, 0, 'no write may reach a database we could not read')
-  assert.ok(pendingKeys().includes('mdeditor:pending:documents'), 'the edit is buffered')
+  assert.equal(slotKeys().length, 1, 'the edit is buffered')
 })
 
 // ── The stale-view overwrite (the observed data loss) ───────────────
@@ -328,7 +332,7 @@ test('a successful write clears its buffered copy', async () => {
 
   await saveState('documents', [doc('a'), doc('b')])
 
-  assert.equal(pendingKeys().includes('mdeditor:pending:documents'), false)
+  assert.equal(slotKeys().length, 0)
 })
 
 test('every documents write declares the storage protocol the sidecar requires', async () => {
@@ -506,30 +510,31 @@ test('a localStorage stash from an earlier build moves to IndexedDB on hydrate',
   assert.equal(store.getItem('mdeditor:recovered-buffer'), null)
 })
 
-test('when the new list fails on quota, no older list is left beside the new edit record', async () => {
+test('when a buffer write fails on quota, the previous buffer stays whole: its edit and its own record', async () => {
   const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
   await hydrateAll()
   const held = await loadState('documents', [])
 
-  // An older buffered list (a-old) with its record is already in localStorage.
+  // An earlier buffered edit (a-old) is already in localStorage.
   server.offline = true
   await saveState('documents', [{ ...held[0], content: 'a-old' }, held[1]])
 
   // The next, larger write hits the quota on the list itself.
   const realSet = store.setItem.bind(store)
-  store.setItem = (k, v) => { if (k === 'mdeditor:pending:documents') throw new Error('QuotaExceededError'); realSet(k, v) }
+  store.setItem = (k, v) => { if (isSlot(k)) throw new Error('QuotaExceededError'); realSet(k, v) }
   await saveState('documents', [{ ...held[0], content: 'a-old' }, { ...held[1], content: 'b-new' }])
   store.setItem = realSet
 
-  assert.equal(store.getItem('mdeditor:pending:documents'), null, 'the older list was dropped, not left to pair with the new record')
+  assert.equal(getStatus(), 'buffer-full', 'the user is told the backup stopped')
 
-  // A later page load in this profile finds no list, so nothing stale can be merged.
+  // A later page load in this profile merges the earlier edit; b-new never reached the
+  // buffer, and no record claims it did.
   server.offline = false
   __resetForTests()
   await hydrateAll()
   const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
-  assert.equal(byId.get('a'), 'a-v1', 'no stale content is merged as an edit')
-  assert.equal(byId.get('b'), 'b-v1')
+  assert.equal(byId.get('a'), 'a-old', 'the edit that was buffered survives')
+  assert.equal(byId.get('b'), 'b-v1', 'nothing is merged for the write that failed')
 })
 
 test('while the tab lives, its own offline edits are merged from memory even when the buffer write failed', async () => {
@@ -538,7 +543,7 @@ test('while the tab lives, its own offline edits are merged from memory even whe
   const held = await loadState('documents', [])
   server.offline = true
   const realSet = store.setItem.bind(store)
-  store.setItem = (k, v) => { if (k === 'mdeditor:pending:documents') throw new Error('QuotaExceededError'); realSet(k, v) }
+  store.setItem = (k, v) => { if (isSlot(k)) throw new Error('QuotaExceededError'); realSet(k, v) }
   await saveState('documents', [{ ...held[0], content: 'a-edit' }, held[1]])
   store.setItem = realSet
   server.offline = false
@@ -574,7 +579,7 @@ test('one tab never has two documents writes in flight; rapid saves coalesce to 
   assert.equal(maxInFlight, 1, 'never two documents PUTs at once')
   assert.equal(conflicts, 0, 'a tab never 409s against itself')
   assert.equal(server.state.documents[0].content, 'x4', 'the latest save wins')
-  assert.equal(pendingKeys().filter(k => k !== 'mdeditor:pending:owner').length, 0)
+  assert.equal(pendingKeys().length, 0)
 })
 
 // Tabs of one origin share localStorage. Each tab is a separate module instance.
@@ -641,7 +646,7 @@ test('one tab\'s successful save does not clear another tab\'s newer buffer', as
   release()
   await pA
 
-  assert.ok(store.getItem('mdeditor:pending:documents')?.includes('b-offline'), 'B\'s buffer survives A\'s success')
+  assert.ok(slotKeys().some(k => store.getItem(k).includes('b-offline')), 'B\'s buffer survives A\'s success')
   await B.reconcile()
   const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
   assert.equal(byId.get('a'), 'a-A')
@@ -671,16 +676,24 @@ test('a stale buffer does not resurrect a document deleted elsewhere', async () 
   assert.deepEqual(server.state.documents.map(d => d.id), ['a'])
 })
 
-test('booting offline over a legacy buffer stashes it before the first tracked write', async () => {
+test('booting offline over a legacy buffer shows it, never overwrites it, and stashes it once the server returns', async () => {
   const server = install(makeServer({ documents: [doc('a')] }))
-  store.setItem('mdeditor:pending:documents', JSON.stringify([doc('a', 'legacy-edit')]))
+  const legacy = JSON.stringify([doc('a', 'legacy-edit')])
+  store.setItem('mdeditor:pending:documents', legacy)
   server.offline = true
   await hydrateAll()
+  assert.equal(peekState('documents', [])[0].content, 'legacy-edit', 'the offline view shows the buffered work')
 
   await saveState('documents', [doc('a', 'legacy-edit'), doc('new')])
+  assert.equal(store.getItem('mdeditor:pending:documents'), legacy, 'a tracked write goes to the tab\'s own slot')
+
+  server.offline = false
+  await reconcile()
   await tick()
 
   assert.ok(stashed.some(s => s.includes('legacy-edit')))
+  assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'content-a'], ['new', 'content-new']])
+  assert.equal(pendingKeys().length, 0)
 })
 
 test('an edit buffered while an earlier save is in flight survives that save\'s success', async () => {
@@ -790,11 +803,160 @@ test('a 409 on reconcile\'s own write keeps the buffer instead of faking success
   }
 
   await reconcile()
-  assert.ok(pendingKeys().includes('mdeditor:pending:documents'), 'the unaccepted merge stays buffered')
+  assert.equal(slotKeys().length, 1, 'the unaccepted merge stays buffered')
 
   // The next successful reconcile (heal) applies it on top of the newer server state.
   await reconcile()
   const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
   assert.equal(byId.get('a'), 'a-local', 'the offline edit survives')
   assert.equal(byId.get('b'), 'b-other-tab', 'the other tab\'s write survives')
+})
+
+// ── Per-tab buffers ─────────────────────────────────────────────────
+
+const withBeacon = fn => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { sendBeacon: () => true } })
+  try { fn() } finally { if (original) Object.defineProperty(globalThis, 'navigator', original) }
+}
+
+// Opus review of a7ec4c3 (2026-11-12), reproduced: with one shared buffer key, tab A's
+// next save replaced the buffer of tab B, closed right after an edit whose beacon was
+// refused as stale. B's last edit was gone.
+test('a tab closed mid-edit keeps its last edit while another tab goes on saving', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  const A = await openTab('close-A')
+  const B = await openTab('close-B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldA = A.peekState('documents', []).map(d => ({ ...d }))
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+
+  await A.saveState('documents', [{ ...heldA[0], content: 'a-edit' }, heldA[1]])
+  withBeacon(() => B.flushOnUnload('documents', [heldB[0], { ...heldB[1], content: 'b-edit' }]))
+  await A.saveState('documents', [{ ...heldA[0], content: 'a-edit-2' }, heldA[1]])
+
+  const C = await openTab('close-C') // the next page load in this profile
+  await C.hydrateAll()
+
+  const byId = new Map(server.state.documents.map(d => [d.id, d.content]))
+  assert.equal(byId.get('b'), 'b-edit', 'the closed tab\'s last edit survives')
+  assert.equal(byId.get('a'), 'a-edit-2')
+  assert.equal(server.state.documents.length, 2, 'no spurious local copy')
+  assert.equal(pendingKeys().length, 0)
+})
+
+test('a tab\'s buffer holds only the documents it changed, so two tabs fit the quota', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'UNEDITED-BODY')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'a-edit' }, held[1]])
+
+  const [key] = slotKeys()
+  assert.ok(store.getItem(key).includes('a-edit'))
+  assert.equal(store.getItem(key).includes('UNEDITED-BODY'), false, 'an unedited document is not copied into the buffer')
+})
+
+test('a document closed online stays closed when the save bounces off another writer', async () => {
+  const server = install(makeServer({ documents: [doc('a'), doc('b'), doc('c', 'c-v1')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+
+  // Another tab edits c; this tab closes b (kept) and c (changed elsewhere since).
+  server.state.documents = [doc('a'), doc('b'), doc('c', 'c-v2')]
+  server.state.__revision += 1
+  markDeleted('b')
+  markDeleted('c')
+  await saveState('documents', [held[0]])
+
+  assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'content-a'], ['c', 'c-v2']],
+    'b is gone; c, changed by someone else since, is kept')
+  assert.equal(pendingKeys().length, 0)
+})
+
+test('a slot rewritten by its tab during another tab\'s merge is left for that tab', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  const A = await openTab('rw-A')
+  const B = await openTab('rw-B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+  server.offline = true
+  await B.saveState('documents', [heldB[0], { ...heldB[1], content: 'b-1' }])
+  server.offline = false
+
+  // While A's merge write is in flight, B (still cut off) buffers a newer edit.
+  const realFetch = server.fetch
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method === 'PUT' && String(url).endsWith('/state/documents')) {
+      globalThis.fetch = async (u, i = {}) => (i.method ? realFetch(u, i) : new Response(null, { status: 503 }))
+      await B.saveState('documents', [heldB[0], { ...heldB[1], content: 'b-2' }])
+      globalThis.fetch = realFetch
+    }
+    return realFetch(url, init)
+  }
+  await A.reconcile()
+
+  assert.equal(server.state.documents.find(d => d.id === 'b').content, 'b-1', 'A merged what it read')
+  assert.ok(slotKeys().some(k => store.getItem(k).includes('b-2')), 'B\'s newer buffer is not removed')
+  await B.reconcile()
+  assert.equal(server.state.documents.find(d => d.id === 'b').content, 'b-2')
+  assert.equal(server.state.documents.length, 2, 'B\'s edit built on its own earlier one: no local copy')
+})
+
+test('a live tab merges a slot another tab left behind once it has sat unchanged', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  // Capture the storage listener and its timer instead of waiting 10 s.
+  let onStorage
+  const timers = []
+  const realTimeout = globalThis.setTimeout
+  globalThis.addEventListener = (type, fn) => { if (type === 'storage') onStorage = fn }
+  const A = await openTab('live-A')
+  delete globalThis.addEventListener
+  const B = await openTab('live-B')
+  await A.hydrateAll()
+  await B.hydrateAll()
+  const heldB = B.peekState('documents', []).map(d => ({ ...d }))
+  server.state.__revision += 1 // someone wrote since B read, so B's beacon is refused
+  withBeacon(() => B.flushOnUnload('documents', [heldB[0], { ...heldB[1], content: 'b-last' }]))
+
+  const [key] = slotKeys()
+  globalThis.setTimeout = (fn, ms) => (ms >= 1000 ? timers.push(fn) : realTimeout(fn, ms))
+  try {
+    onStorage({ key, newValue: store.getItem(key) })
+    assert.equal(timers.length, 1)
+    timers[0]()
+    await new Promise(r => realTimeout(r, 20))
+  } finally {
+    globalThis.setTimeout = realTimeout
+  }
+
+  assert.equal(server.state.documents.find(d => d.id === 'b').content, 'b-last')
+  assert.equal(A.peekState('documents', []).find(d => d.id === 'b').content, 'b-last', 'the live tab shows it')
+  assert.equal(pendingKeys().length, 0)
+})
+
+test('a tracked shared buffer from the previous build is merged as edits, then removed', async () => {
+  const server = install(makeServer({ documents: [doc('a', 'a-v1'), doc('b', 'b-v1')] }))
+  await hydrateAll()
+  const held = peekState('documents', []).map(d => ({ ...d }))
+  server.offline = true
+  await saveState('documents', [{ ...held[0], content: 'a-edit' }, held[1]])
+  // Re-shape the buffer as the build before per-tab buffers wrote it: whole list, edit record, owner.
+  const [key] = slotKeys()
+  const { dirty } = JSON.parse(store.getItem(key))
+  store.removeItem(key)
+  store.setItem('mdeditor:pending:documents', JSON.stringify([{ ...held[0], content: 'a-edit' }, held[1]]))
+  store.setItem('mdeditor:pending:dirtyIds', JSON.stringify(dirty))
+  store.setItem('mdeditor:pending:owner', 'gone')
+  server.offline = false
+  server.state.documents = [doc('a', 'a-v1'), doc('b', 'b-v2')]
+  server.state.__revision += 1
+
+  __resetForTests()
+  await hydrateAll()
+
+  assert.deepEqual(server.state.documents.map(d => [d.id, d.content]), [['a', 'a-edit'], ['b', 'b-v2']])
+  assert.equal(pendingKeys().length, 0)
 })
