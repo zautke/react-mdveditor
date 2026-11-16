@@ -577,6 +577,9 @@ async function writeKey(key: string, value: unknown, seq: number): Promise<void>
       // Nothing differs from the confirmed base: the buffer adds nothing, drop it.
       if (sameAsBase(inflight.docs)) confirmOwn()
     }
+  } else if (mergeConflict && reconciling) {
+    // Bounced while a merge is running and about to repeat: that merge reads this tab's
+    // buffered list again. Not an outage.
   } else {
     // Lost the server mid-session. Keep the buffered copy and heal.
     hydrateOk = false

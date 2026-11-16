@@ -50,3 +50,33 @@ test('a document deleted elsewhere and untouched here goes away', () => {
   const { next } = adoptMerged([doc('a', 'a0')], [a, b], new Map([['a', a], ['b', b]]))
   assert.deepEqual(next.map(d => d.id), ['a'])
 })
+// Round 2 of the review (b203c0d).
+
+test('an unsaved close does not hide a document someone else changed meanwhile', () => {
+  const x = doc('x', 'x0'), y = doc('y', 'y0')
+  const { next, saved } = adoptMerged([doc('x', 'x-by-B'), doc('y', 'y0')], [y], new Map([['x', x], ['y', y]]))
+  assert.deepEqual(next.map(d => d.content), ['x-by-B', 'y0'])
+  assert.equal(saved.get('x').content, 'x-by-B')
+})
+
+test('typing in a document another tab closed keeps the document and the text', () => {
+  const x = doc('x', 'x0'), y = doc('y', 'y0')
+  const typing = { ...x, content: 'x0 typed' }
+  const { next } = adoptMerged([doc('y', 'y0')], [typing, y], new Map([['x', x], ['y', y]]))
+  assert.ok(next.includes(typing))
+})
+
+test('a document that only looks edited (same text as the merge) is taken without a copy', () => {
+  const stale = doc('c', 'c1')
+  const { next } = adoptMerged([doc('c', 'c1')], [{ ...stale }], new Map([['c', doc('c', 'c0')]]))
+  assert.deepEqual(next.map(d => d.id), ['c'])
+})
+
+test('one conflict gives one copy: storage\'s copy takes the newer text', () => {
+  const was = doc('x', 'x0-A1')
+  const typing = { ...was, content: 'x0-A1-A2' }
+  const merged = [doc('x', 'x0-B'), doc('x-local-abc', 'x0-A1', 'x (local copy)')]
+  const { next, saved } = adoptMerged(merged, [typing], new Map([['x', was]]))
+  assert.deepEqual(next.map(d => [d.id, d.content]), [['x', 'x0-B'], ['x-local-abc', 'x0-A1-A2']])
+  assert.notEqual(saved.get('x-local-abc'), next[1], 'the refreshed copy still counts as unsaved')
+})

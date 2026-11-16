@@ -379,8 +379,11 @@ function DocumentWorkspace() {
     if (isUntouchedPlaceholder(documents)) return
     placeholderIdRef.current = null
     const timer = setTimeout(() => {
-      lastSavedRef.current = new Map(documents.map(d => [d.id, d]))
-      void saveState('documents', documents)
+      // The ref, not this closure's list: a merge adopted since (the ref is set at once,
+      // React commits a task later) must not be answered with the pre-merge list.
+      const latest = documentsRef.current
+      lastSavedRef.current = new Map(latest.map(d => [d.id, d]))
+      void saveState('documents', latest)
     }, 500)
     return () => clearTimeout(timer)
   }, [documents])

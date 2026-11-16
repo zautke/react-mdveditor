@@ -23,28 +23,40 @@ export function adoptMerged<T extends AdoptableDocument>(
   /** An untouched first-run placeholder: dropped once real documents arrive. */
   placeholderId: string | null = null,
 ): { next: T[]; saved: Map<string, T> } {
+  const same = (a: T, b: T): boolean => a.content === b.content && a.title === b.title
   const mine = new Map(current.map(d => [d.id, d]))
+  const mergedIds = new Set(merged.map(d => d.id))
   const nextSaved = new Map<string, T>()
   const next: T[] = []
+  // Storage's own "(local copy)" of a conflict, to be brought up to date: id → newer text.
+  const refreshed = new Map<string, T>()
   for (const doc of merged) {
     const local = mine.get(doc.id)
     const was = saved.get(doc.id)
-    if (was && !local) continue // closed here, not saved yet: the next save carries the close
-    if (!local || local === was) { next.push(doc); nextSaved.set(doc.id, doc); continue }
+    // Closed here, not saved yet: the next save carries the close. Unless someone else
+    // changed the document meanwhile: then theirs is shown (a close applies only to the
+    // copy it was made on, as in storage's merge).
+    if (was && !local && same(was, doc)) continue
+    const newer = refreshed.get(doc.id)
+    if (newer) { next.push(newer); nextSaved.set(doc.id, doc); continue }
+    if (!local || local === was || same(local, doc)) { next.push(doc); nextSaved.set(doc.id, doc); continue }
     // Edited here since the last save.
-    if (!was || (was.content === doc.content && was.title === doc.title)) {
+    if (!was || same(was, doc)) {
       next.push(local) // nobody else changed it: the edit stands and saves as usual
       if (was) nextSaved.set(doc.id, was)
       continue
     }
-    // Someone else changed it too: take theirs, keep ours beside it.
+    // Someone else changed it too: take theirs, keep ours beside it. If storage's merge
+    // already made a copy of our last saved text, that copy takes the newer text.
     next.push(doc)
     nextSaved.set(doc.id, doc)
-    next.push({ ...local, id: `${local.id}-local-${Date.now()}`, title: `${local.title} (local copy)` })
+    const copy = merged.find(c => c.id.startsWith(`${doc.id}-local-`) && c.content === was.content && !mine.has(c.id))
+    if (copy && merged.indexOf(copy) > merged.indexOf(doc)) refreshed.set(copy.id, { ...copy, content: local.content })
+    else next.push({ ...local, id: `${local.id}-local-${Date.now()}`, title: `${local.title} (local copy)` })
   }
-  // Created here, not saved yet.
+  // Not in the merge: created here and not saved yet, or edited here since the last save
+  // while someone else closed it (the edit beats the close; the next save re-creates it).
   for (const d of current) {
-    if (!saved.has(d.id) && !nextSaved.has(d.id) && !next.includes(d) && d.id !== placeholderId) next.push(d)
-  }
-  return { next, saved: nextSaved }
+    if (!mergedIds.has(d.id) && saved.get(d.id) !== d && d.id !== placeholderId) next.push(d)
+  }  return { next, saved: nextSaved }
 }
