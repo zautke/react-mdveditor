@@ -14,6 +14,8 @@ export interface AdoptableDocument {
   id: string
   title: string
   content: string
+  filePath?: string
+  persistedToFileSystem?: boolean
 }
 
 export function adoptMerged<T extends AdoptableDocument>(
@@ -27,6 +29,8 @@ export function adoptMerged<T extends AdoptableDocument>(
   // the file path alone is an edit too. The two cheap checks first; lists are large.
   const key = (d: T): string => JSON.stringify(d, Object.keys(d).sort())
   const same = (a: T, b: T): boolean => a.content === b.content && a.title === b.title && key(a) === key(b)
+  // A copy is a new document: it must not point at the original's file.
+  const unlinked = { filePath: undefined, persistedToFileSystem: false }
   const mine = new Map(current.map(d => [d.id, d]))
   const mergedIds = new Set(merged.map(d => d.id))
   const nextSaved = new Map<string, T>()
@@ -54,8 +58,8 @@ export function adoptMerged<T extends AdoptableDocument>(
     next.push(doc)
     nextSaved.set(doc.id, doc)
     const copy = merged.find(c => c.id.startsWith(`${doc.id}-local-`) && c.content === was.content && !mine.has(c.id))
-    if (copy && merged.indexOf(copy) > merged.indexOf(doc)) refreshed.set(copy.id, { ...local, id: copy.id, title: `${local.title} (local copy)` })
-    else next.push({ ...local, id: `${local.id}-local-${Date.now()}`, title: `${local.title} (local copy)` })
+    if (copy && merged.indexOf(copy) > merged.indexOf(doc)) refreshed.set(copy.id, { ...local, ...unlinked, id: copy.id, title: `${local.title} (local copy)` })
+    else next.push({ ...local, ...unlinked, id: `${local.id}-local-${Date.now()}`, title: `${local.title} (local copy)` })
   }
   // Not in the merge: created here and not saved yet, or edited here since the last save
   // while someone else closed it (the edit beats the close; the next save re-creates it).

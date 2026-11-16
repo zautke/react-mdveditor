@@ -96,3 +96,9 @@ test('the refreshed copy carries an unsaved rename too', () => {
   const { next } = adoptMerged(merged, [local], new Map([['x', was]]))
   assert.deepEqual([next[1].id, next[1].content, next[1].title], ['x-local-abc', 'v2', 'Plan 2026 (local copy)'])
 })
+test('a local copy does not point at the original\'s file', () => {
+  const was = { ...doc('n', 'v1', 'notes.md'), filePath: 'notes.md', persistedToFileSystem: true }
+  const { next } = adoptMerged([{ ...was, content: 'theirs' }], [{ ...was, content: 'mine' }], new Map([['n', was]]))
+  assert.equal(next[1].filePath, undefined)
+  assert.equal(next[1].persistedToFileSystem, false)
+})

@@ -756,7 +756,7 @@ async function doReconcile(): Promise<void> {
         if (isBase(local.id, currentKey, layer.dirty[local.id])) { byId.set(local.id, local); continue }
         // Id derived from content, so a repeated reconcile of the same buffer adds one copy, not two.
         const copyId = `${local.id}-local-${fingerprint(localKey)}`
-        if (!byId.has(copyId)) conflicts.set(copyId, { ...local, id: copyId, title: `${String(local.title ?? '')} (local copy)` })
+        if (!byId.has(copyId)) conflicts.set(copyId, { ...local, filePath: undefined, persistedToFileSystem: false, id: copyId, title: `${String(local.title ?? '')} (local copy)` })
       }
     }
 
