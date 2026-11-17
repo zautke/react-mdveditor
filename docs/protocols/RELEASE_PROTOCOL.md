@@ -36,7 +36,7 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
 2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
-   (`docker compose -f compose.yml -f compose.dev.yml up -d --build --wait --no-deps frontend-dev`
+   (`docker compose -p mdeditor -f compose.yml -f compose.dev.yml up -d --build --force-recreate --wait --no-deps frontend-dev`
    for :5250; sidecars with plain `compose.yml`). Then:
    - `docker compose ps`: every service `healthy`;
    - prove identity: the dev server serves the changed source (fetch a changed file through the
@@ -50,7 +50,7 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    - Drive it like a user: `pwsh scripts/ctl-act-retry.ps1 -Action act -Hwnd <h> -X -Y / -Text / -Keys`
      (or claude-in-chrome `computer` clicks and typing when its extension is connected **in the
      target profile**). JavaScript/DOM evaluation may help diagnose; it is **never** evidence.
-   - Screenshot before and after every action into `docs/browser-runs/<YYYY-MM-DD>-<slug>/`
+   - Screenshot before and after every action. While :5250 serves the checkout you are testing, write them outside it (it is frozen during the run) and copy them into `docs/browser-runs/<YYYY-MM-DD>-<slug>/` afterwards
      (`-Action shot -Out <file>`). Read every screenshot before the next action.
    - Exercise every acceptance criterion of the change, including both branches of any switch
      (e.g. Shared and Isolated preview; narrow and wide viewport).
