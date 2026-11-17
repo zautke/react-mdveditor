@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change nothing in the contract (`src/lib/document-types/**`) or in the host paths this document describes: they change docs, `CLAUDE.md`, three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment), the persistence client and db-sidecar (`src/lib/storage.ts`, `src/lib/adopt-merged.ts` and its test in the `test:persistence` script, `db-sidecar/`, `nginx.conf`), the host's persistence wiring and Save handler in `src/app/DocumentWorkspace.tsx`, and the in-page links of the HTML and URL previews. (That is history between two commits; the host-diff gate in § 7.7 compares against your own starting commit, and there the host files MUST be unchanged.) Live evidence: PlantUML (run `r2026-11-11-empirical-live-plantuml`), CSV and a CodeMirror 6 canvas (run `r2026-11-16-empirical-live-csv-cm6`) were each built from this document alone and passed the § 7 live checks on `https://adagio.local:5250`, except the Save-to-file step, which failed for every kind in that automated run (run report, D1). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change nothing in the contract (`src/lib/document-types/**`) or in the host paths this document describes: they change docs, `CLAUDE.md`, three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment), the persistence client and db-sidecar (`src/lib/storage.ts`, `src/lib/adopt-merged.ts` and its test in the `test:persistence` script, `db-sidecar/`, `nginx.conf`), the host's persistence wiring and Save handler in `src/app/DocumentWorkspace.tsx`, and the in-page links of the HTML and URL previews. (That is history between two commits; the host-diff gate in § 7.7 compares against your own starting commit, and there the host files MUST be unchanged.) Live evidence: PlantUML (run `r2026-11-11-empirical-live-plantuml`), CSV and a CodeMirror 6 canvas (run `r2026-11-16-empirical-live-csv-cm6`) were each built from this document alone and passed the § 7 live checks on `https://adagio.local:5250`, except the Save-to-file step, which failed for every kind in that automated run (run report, D1); Save is not part of the live acceptance in § 7.7. Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
-| Date | 2026-11-10 |
+| Date | 2026-11-10 (contract and code); procedures and evidence last revised 2026-11-16 |
 
 ---
 
@@ -919,7 +919,7 @@ git diff --stat (Get-Content "$env:TEMP\mde-plugin-base-<kind>-$(Split-Path (git
 git status --short --untracked-files=all
 ```
 
-The last two lines are the sanctioned-edits gate. Modified files MUST be only `src/lib/document-types/index.ts`, `bin/mde.mjs` and `package.json`, plus `pnpm-lock.yaml` (§ 7.8) and `.env.example` and `compose.dev.yml` (§ 7.9) when those apply. Untracked files MUST be only your own new files under `src/lib/document-types/plugins/` and `src/components/markdown/`. Anything else is an unsanctioned edit: revert it. One exception, after the live run only: the evidence folder `docs/browser-runs/<YYYY-MM-DD>-<slug>/` that the checklist below tells you to commit separately (it applies to every kind, also where § 7.0a says "None").
+The last two lines are the sanctioned-edits gate. Modified files MUST be only `src/lib/document-types/index.ts`, `bin/mde.mjs` and `package.json`, plus `pnpm-lock.yaml` (§ 7.8) and `.env.example` and `compose.dev.yml` (§ 7.9) when those apply. Untracked files MUST be only your own new files under `src/lib/document-types/plugins/` and `src/components/markdown/`. Anything else is an unsanctioned edit: revert it. (If you add several kinds in one tree, the other kinds' sanctioned files show up too; that is expected.) One exception, after the live run only: the evidence folder `docs/browser-runs/<YYYY-MM-DD>-<slug>/` that the checklist below tells you to commit separately (it applies to every kind, also where § 7.0a says "None").
 
 Filled in for the csv example (`<kind>` = `csv`, `<ext>` = `csv`):
 
@@ -1358,7 +1358,7 @@ import { DANGEROUS_EXTENSIONS } from '../../file-validation.ts' // imports nothi
 
 const KIND = '<kind>'
 const PRIORITY = 1 // TODO: your priority from § 5.3; MUST be > 0 (0 is the markdown fallback)
-const EXTENSIONS = ['.<kind>'] // TODO: copy your plugin's fileExtensions verbatim (this test cannot import the plugin, so it cannot catch a mismatch)
+const EXTENSIONS = ['.<kind>'] // TODO: copy your plugin's fileExtensions verbatim; often NOT '.<kind>' (plantuml uses '.puml'). This test cannot import the plugin, so it cannot catch a mismatch
 const DEFAULT = '' // TODO: copy your plugin's defaultContent verbatim
 const ALLOW_EMPTY_DEFAULT = false // set true only with a comment saying why the default is empty (§ 2.2)
 
