@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change nothing in the contract (`src/lib/document-types/**`) or in the host paths this document describes: they change docs, `CLAUDE.md`, three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment), the persistence client and db-sidecar (`src/lib/storage.ts`, `src/lib/adopt-merged.ts`, `db-sidecar/`, `nginx.conf`), the Save handler and the in-page links of the HTML and URL previews. Live evidence: PlantUML (run `r2026-11-11-empirical-live-plantuml`), CSV and a CodeMirror 6 canvas (run `r2026-11-16-empirical-live-csv-cm6`) were each built from this document alone and passed the § 7 live checks on `https://adagio.local:5250`, except the Save-to-file step, which failed for every kind in that automated run (run report, D1). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change nothing in the contract (`src/lib/document-types/**`) or in the host paths this document describes: they change docs, `CLAUDE.md`, three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment), the persistence client and db-sidecar (`src/lib/storage.ts`, `src/lib/adopt-merged.ts` and its test in the `test:persistence` script, `db-sidecar/`, `nginx.conf`), the host's persistence wiring and Save handler in `src/app/DocumentWorkspace.tsx`, and the in-page links of the HTML and URL previews. Live evidence: PlantUML (run `r2026-11-11-empirical-live-plantuml`), CSV and a CodeMirror 6 canvas (run `r2026-11-16-empirical-live-csv-cm6`) were each built from this document alone and passed the § 7 live checks on `https://adagio.local:5250`, except the Save-to-file step, which failed for every kind in that automated run (run report, D1). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
@@ -542,7 +542,7 @@ Content detection needs both signals, so a TOML file with only top-level keys (n
 | `json` | JSON | 7 | split | `.json` | `application/json` | JSON | Data & web | — |
 | `url` | Web Article | 6 | split | `.url.html` | `text/html` | URL | Data & web | `ingest` |
 | `html` | HTML | 5 | split | `.html` `.htm` | `text/html` | HTML | Data & web | — |
-| `markdown` | Markdown | 0 | split | `.md` `.mdx` `.markdown` | `text/markdown` | MD | Markdown | — |
+| `markdown` | Markdown | 0 | split | `.md` `.mdx` `.markdown` | `text/markdown` | MD | Markdown | `normalize` |
 <!-- /VERBATIM -->
 
 Barrel registration order: markdown, mermaid, html, react, json, excalidraw, graphviz, url. New plugins are appended.
@@ -938,7 +938,7 @@ Merge gate: `pnpm test`. It runs three scripts in order:
 
 | Script | Runs | Environment |
 |---|---|---|
-| `test:persistence` | db-sidecar schema, state HTTP, durability, `src/lib/storage.test.mjs` | Depends on the local db sidecar environment; a failure here is not caused by a plugin |
+| `test:persistence` | db-sidecar schema, state HTTP, durability, `src/lib/storage.test.mjs`, `src/lib/adopt-merged.test.mjs` | Depends on the local db sidecar environment; a failure here is not caused by a plugin |
 | `test:sidecar` | **`bin/mde-extensions.test.mjs`** (CLI parity), `bin/mde.test.mjs`, `src/lib/vite-plugin-mde-server.test.mjs` (the `/api/mde-open` body), `db-sidecar/server.test.mjs`, `scripts/sidecar-health.test.mjs`, and the dev-script tests `scripts/adagio-dev.test.mjs`, `scripts/docker-dev.test.mjs`, `scripts/migrate-adagio-db.test.mjs` | Partly environment-dependent; the parity test is not |
 | `test:preview` | React preview tests, `react-text.test.mjs`, `registry.test.mjs`, the canonical fixtures, **your `<kind>-text.test.mjs`** | Pure Node |
 
