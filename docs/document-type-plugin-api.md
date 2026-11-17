@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change only docs, `CLAUDE.md` and three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
+| Status | **v2.0.0**. Code verified at `489489e` on `fix/doctype-plugin-hardening` (2026-11-10); commits after it change nothing in the contract (`src/lib/document-types/**`) or in the host paths this document describes: they change docs, `CLAUDE.md`, three lines of `compose.yml` (the fixed project name `name: mdeditor` plus a two-line comment), the persistence client and db-sidecar (`src/lib/storage.ts`, `src/lib/adopt-merged.ts`, `db-sidecar/`, `nginx.conf`), the Save handler and the in-page links of the HTML and URL previews. Live evidence: PlantUML (run `r2026-11-11-empirical-live-plantuml`), CSV and a CodeMirror 6 canvas (run `r2026-11-16-empirical-live-csv-cm6`) were each built from this document alone and passed the § 7 live checks on `https://adagio.local:5250`, except the Save-to-file step, which failed for every kind in that automated run (run report, D1). Code quotes marked `<!-- VERBATIM:path -->` are exact copies of that commit |
 | Supersedes | v1.0.0 of this file (commit `f149b43`), `docs/document-type-architecture.md`, `docs/metaprompt-add-document-type.md`, `docs/example-html-document-type-prompt.md`, `docs/registry-implementation-plan.md` |
 | Audience | A coding agent or developer adding a document type who has read nothing else in this repository |
 | Normative keywords | MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as defined in RFC 2119 |
@@ -1099,6 +1099,8 @@ docker inspect mdeditor-frontend-dev-1 --format '{{index .Config.Labels "com.doc
 ```
 
 The last command MUST print `C:\Users\me\dev\mdeditor`.
+
+Exception: when your task names another checkout as the restore target (for example while an unmerged fix must keep running there), use that path in both commands and expect it in the output. The rule that never changes: the container does not stay on your worktree.
 
 After the restore the served checkout no longer contains your plugin, so your test documents render with the `FALLBACK_KIND` (markdown) renderer (§ 3, G12). This is expected for every kind, not only PlantUML. Finish every live check before step 3; after it, only close your allow-listed test tabs.
 
