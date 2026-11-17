@@ -33,7 +33,7 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    **Versions (org-wide policy, release-branch exceptions of 2026-10-26):** `development` and `main` use
    exactly `MAJOR.MINOR.PATCH`. A merge into `development` bumps MINOR (PATCH resets to 0); promoting
    `development` into `main` bumps MAJOR (MINOR and PATCH reset to 0). See § "Org-wide branch and version policy".
-2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
+2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green (for a new document type, `docs/document-type-plugin-api.md` § 7.7 says which suites gate the plugin and how an environment-only failure elsewhere is reported). A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
    (`docker compose -p mdeditor -f compose.yml -f compose.dev.yml up -d --build --force-recreate --wait --no-deps frontend-dev`
