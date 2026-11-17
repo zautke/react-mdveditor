@@ -923,8 +923,9 @@ function DocumentWorkspace() {
     const savePickerWindow = window as SavePickerWindow
 
     if (savePickerWindow.showSaveFilePicker) {
+      let handle: SavePickerFileHandle | null = null
       try {
-        const handle = await savePickerWindow.showSaveFilePicker({
+        handle = await savePickerWindow.showSaveFilePicker({
           // Uses the current tab title as the Save dialog's default file name.
           suggestedName: filename,
           startIn: 'downloads',
@@ -937,26 +938,35 @@ function DocumentWorkspace() {
             },
           ],
         })
-        const writable = await handle.createWritable()
-        await writable.write(blob)
-        await writable.close()
-        setDocuments(docs => docs.map(d =>
-          d.id === activeDocId
-            ? {
-                ...d,
-                title: handle.name,
-                persistedToFileSystem: true,
-                filePath: d.filePath ?? handle.name,
-              }
-            : d
-        ))
-        return
       } catch (error) {
+        // Only a dismissed dialog is the user's "no". Anything else falls back below.
         if (error instanceof DOMException && error.name === 'AbortError') return
         console.warn('[FileSave] Save picker failed, falling back to browser download.', error)
       }
+      if (handle) {
+        try {
+          const writable = await handle.createWritable()
+          await writable.write(blob)
+          await writable.close()
+          const savedName = handle.name
+          setDocuments(docs => docs.map(d =>
+            d.id === activeDocId
+              ? {
+                  ...d,
+                  title: savedName,
+                  persistedToFileSystem: true,
+                  filePath: d.filePath ?? savedName,
+                }
+              : d
+          ))
+          return
+        } catch (error) {
+          // The user chose a file, so a failed write must not pass silently (the browser
+          // reports a blocked write as AbortError too): say so and download instead.
+          console.warn('[FileSave] Writing the chosen file failed, falling back to browser download.', error)
+        }
+      }
     }
-
     saveBlobWithAnchor(blob, filename)
     setDocuments(docs => docs.map(d =>
       d.id === activeDocId
