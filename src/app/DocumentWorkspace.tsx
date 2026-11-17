@@ -499,6 +499,10 @@ function DocumentWorkspace() {
   // `hydratedRef` last is what unlocks the persistence effects above.
   useEffect(() => {
     let cancelled = false
+    // Files the CLI delivers over the websocket while hydration is still running. Opening
+    // them at once would be undone by the `setDocuments(loaded)` below, and the server
+    // does not queue what it delivered, so they are held here until hydration is done.
+    const early: MdeFilePayload[] = []
     void (async () => {
       const [savedDocs, savedActive, savedExpanded] = await Promise.all([
         loadState<EditorDocument[]>('documents', []),
@@ -534,6 +538,7 @@ function DocumentWorkspace() {
       // documents. That invariant lives in storage.ts; here we only ensure the
       // initial render isn't itself treated as a user edit.
       hydratedRef.current = true
+      if (early.length > 0) openExternalFiles(early.splice(0))
 
       // CLI: apply files queued by `mde file.md`, appended after hydration.
       try {
@@ -546,7 +551,10 @@ function DocumentWorkspace() {
     })()
 
     if (import.meta.hot) {
-      import.meta.hot.on('mde:open-files', (data: { files: MdeFilePayload[] }) => openExternalFiles(data.files))
+      import.meta.hot.on('mde:open-files', (data: { files: MdeFilePayload[] }) => {
+        if (hydratedRef.current) openExternalFiles(data.files)
+        else early.push(...data.files)
+      })
     }
 
     return () => { cancelled = true }

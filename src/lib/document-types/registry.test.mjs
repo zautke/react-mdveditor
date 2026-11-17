@@ -155,6 +155,11 @@ test('prose that starts with a mermaid keyword is not mermaid', () => {
 
 test('a lone mermaid header is not a diagram yet; a header with a body is', () => {
   assert.equal(isMermaidText('flowchart TD'), false)
+  // Codex review of PR #8: one physical line with statements after a semicolon is a diagram.
+  assert.equal(isMermaidText('flowchart TD; A-->B'), true)
+  assert.equal(isMermaidText('graph LR; A-->B; B-->C'), true)
+  assert.equal(isMermaidText('flowchart TD;'), false)
+  assert.equal(isMermaidText('Timeline; then nothing happened.'), false)
   assert.equal(isMermaidText('timeline\n  2024 : launch'), true)
 })
 
