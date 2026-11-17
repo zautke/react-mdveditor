@@ -940,7 +940,12 @@ function DocumentWorkspace() {
         })
       } catch (error) {
         // Only a dismissed dialog is the user's "no". Anything else falls back below.
-        if (error instanceof DOMException && error.name === 'AbortError') return
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          // The browser gives the same error for a cancelled dialog and for a file it
+          // refused after "Save"; the message is the only way to tell them apart later.
+          console.info('[FileSave] No file chosen:', error.message)
+          return
+        }
         console.warn('[FileSave] Save picker failed, falling back to browser download.', error)
       }
       if (handle) {
