@@ -1,5 +1,22 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-17 ~02:20Z: 1.1.0 released
+
+- **Released.** PR #8 merged into `development` as `9948fbf`, tag `v1.1.0` (doctype plugin contract v2, storage merge rewrite with per-tab slots, INC-2026-11-10 fix). PR #7 closed as superseded. `package.json` is `1.1.0`; `changeset.md` is folded into `CHANGELOG.md`.
+- **Containers.** All five run the main checkout `C:\Users\me\dev\mdeditor` (`development` at `9948fbf`), healthy. 5250 is https; 5200 is plain http. The DockerWatchdog stack config points at the main checkout again.
+- **Data.** Byte-identical to `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json` (U+FFFD 8249), active document `doc-1793256858478-5` ("merlyn-astra#5"). Compare tool: `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\tools\dbcmp.mjs`.
+- **Evidence.**
+  - Storage fix: independent Opus review, four rounds, PASS at `8aa32a0`; live two-tab proof in `docs/browser-runs/2026-11-16-empirical-live-csv-cm6/run.md`.
+  - Spec `docs/document-type-plugin-api.md`: review round 19 at `9cccb5d` scored 91 / 92 / 92 (bar: each at least 90). Verbatim kb copy at `1672743`: `projects/mdeditor/doctype/document-type-plugin-api-v2-verbatim`.
+  - Post-merge live run `docs/browser-runs/2026-11-16-post-merge-cold-load/run.md`: cold load, 2000-line UTF-8 round trip (SHA-256 equal, U+FFFD 0), single-line Mermaid, in-page preview links, 5200 and 5250 on one database: all PASS.
+  - Codex review of PR #8: two P2 findings, both fixed in `d29b6fd` before the merge.
+- **Open.**
+  - "Download file" (Save): under automated input Chrome rejects `showSaveFilePicker` with `AbortError` for every confirmed save, the same as a cancel, so no file is written (all kinds). Not established whether a hand-driven save is affected; the user was asked to try one. The handler now logs `[FileSave] No file chosen: <message>` and falls back to a download when a write to a chosen file fails.
+  - Cosmetic, from the post-merge run: in a browser window resized right after launch, the HTML preview frame stayed about 200 px tall until a reload.
+  - Every documents PUT takes 2.2–2.7 s: the whole list (about 3.8 MB) is sent on each save.
+  - Docker Desktop was unstable on 2026-11-15/16 (kb incident `INC-2026-11-009`; another session moved the Docker disk image to X: on 2026-11-16).
+  - User priorities 2 (directory-tree renderer, worktree `directory-tree`) and 3 (release-format cleanup): not started.
+- **Worktrees that can go.** `doctype-plugin-hardening` (merged; holds the untracked screenshots of the live runs, mirrored under `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\browser-runs\`), `doctype-plugin-public-api` (PR #7, closed), `emp-live-csv-cm6` (scratch plugin files, copy in `session-02c8a0e9\emp-live-csv-cm6-files\`). Not removed yet.
 ## Resume — 2026-11-16 ~23:20Z: storage per-tab slots done; CSV + CM6 live gate running
 
 - **Branch.** `fix/doctype-plugin-hardening` at `13cbe38`, pushed, draft PR #8.
