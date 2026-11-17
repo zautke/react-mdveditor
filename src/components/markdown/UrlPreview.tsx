@@ -18,6 +18,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Globe, User, Calendar, Building2, RefreshCw } from 'lucide-react'
 import type { RendererProps } from '@/lib/document-types/types'
+import { IN_PAGE_ANCHOR_SCRIPT } from './iframe-anchor-script'
 import { parseUrlMeta, parseUrlBody, fetchUrlContent } from '@/lib/url-fetch'
 import type { UrlMetadata, FetchUrlResult } from '@/lib/url-fetch'
 import { validateUrl } from '@/lib/url-validation'
@@ -51,7 +52,7 @@ const wrapWithResizeScript = (html: string): string => `
     const ro = new ResizeObserver(() => {
       window.parent.postMessage({ type: 'iframe-resize', height: document.body.scrollHeight }, '*');
     });
-    ro.observe(document.body);
+    ro.observe(document.body);${IN_PAGE_ANCHOR_SCRIPT}
   </script>
   </body></html>
 `

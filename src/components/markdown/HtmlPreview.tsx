@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { RendererProps } from '@/lib/document-types/types'
+import { IN_PAGE_ANCHOR_SCRIPT } from './iframe-anchor-script'
 
 /**
  * Wraps raw HTML in a full document with a ResizeObserver script
@@ -13,7 +14,7 @@ const wrapWithResizeScript = (html: string): string => `
     const ro = new ResizeObserver(() => {
       window.parent.postMessage({ type: 'iframe-resize', height: document.body.scrollHeight }, '*');
     });
-    ro.observe(document.body);
+    ro.observe(document.body);${IN_PAGE_ANCHOR_SCRIPT}
   </script>
   </body></html>
 `
