@@ -555,7 +555,7 @@ This section is complete. Create the four files, add the four lines, run the thr
 
 ### 7.0 Fresh checkout setup
 
-Run once in a new clone or worktree, from the repository root, before any gate. If the checkout has no `.git` (for example a `git archive` copy), do the `git init` step in the list below before these commands. Use a tool timeout of at least 600000 ms for each: a cold `pnpm install` took 441 s and `pnpm build` 93 s (measured 2026-11-16), both beyond a default 120 s timeout.
+Run once in a new clone or worktree, from the repository root, before any gate. The checkout MUST contain contract v2: `Select-String -Path src\lib\document-types\types.ts -Pattern 'chipCode' -Quiet` MUST print `True`. Until the contract pull request is merged, that means a worktree based on `fix/doctype-plugin-hardening` (`git worktree add <path> -b <type>/<slug> origin/fix/doctype-plugin-hardening`); `development` still has contract v1 until then, and a plugin written from this document does not typecheck there. If the checkout has no `.git` (for example a `git archive` copy), do the `git init` step in the list below before these commands. Use a tool timeout of at least 600000 ms for each: a cold `pnpm install` took 441 s and `pnpm build` 93 s (measured 2026-11-16), both beyond a default 120 s timeout.
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -1120,7 +1120,7 @@ Rules:
   - **No server.** When `MDE_DEV_TLS_DIR` is set it never starts `pnpm dev` or compose itself: it prints a compose command and exits 1. Do not run the printed command; run § 7.10 step 2 instead.
   - **Exit codes.** `mde --help` (or `-h`) exits 0; an unknown option exits 2.
   - A change to `src/lib/vite-plugin-mde-server.ts` or any other file under `src` reaches the container only through a rebuild (the compose command) or a running watch session.
-- A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore, or a container restored to the main checkout renders the "not configured" message. When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.
+- A new `VITE_*` key you added to the worktree `.env` MUST also be added to the main checkout's `.env` before the restore: once your plugin is merged, the main checkout's container reads the value from there, and without it the tab shows the "not configured" message. (Before the merge the main checkout does not contain your plugin, so a document of your kind renders as markdown there either way.) When the key is empty or unset, compose prints a warning that the variable is not set; it is harmless.
 - The proof itself follows `docs/protocols/RELEASE_PROTOCOL.md`: user-impersonation only (click, type, keys, paste), a screenshot before and after every action, and the DevTools console gate.
 
 ## 7b. Worked skeleton: a `canvas` doctype
