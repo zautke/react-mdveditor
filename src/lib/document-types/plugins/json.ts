@@ -5,6 +5,8 @@ import type { DocumentTypePlugin } from '../types'
 export const jsonPlugin: DocumentTypePlugin = {
   kind: 'json',
   label: 'JSON',
+  chipCode: 'JSON',
+  group: 'Data & web',
   icon: FileJson,
   detect: (text: string) => {
     const trimmed = text.trim()
@@ -26,7 +28,7 @@ export const jsonPlugin: DocumentTypePlugin = {
       return false
     }
   },
-  priority: 8,
+  priority: 7,
   renderer: JsonPreview,
   layout: 'split',
   fileExtensions: ['.json'],

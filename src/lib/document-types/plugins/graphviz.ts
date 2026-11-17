@@ -85,6 +85,8 @@ const defaultGraphvizContent = `digraph Pipeline {
 export const graphvizPlugin: DocumentTypePlugin = {
   kind: 'graphviz',
   label: 'GraphViz Diagram',
+  chipCode: 'DOT',
+  group: 'Diagrams',
   icon: Workflow,
   detect: isGraphvizText,
   priority: 11,

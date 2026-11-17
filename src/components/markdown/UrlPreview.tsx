@@ -18,6 +18,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Globe, User, Calendar, Building2, RefreshCw } from 'lucide-react'
 import type { RendererProps } from '@/lib/document-types/types'
+import { IN_PAGE_ANCHOR_SCRIPT } from './iframe-anchor-script'
 import { parseUrlMeta, parseUrlBody, fetchUrlContent } from '@/lib/url-fetch'
 import type { UrlMetadata, FetchUrlResult } from '@/lib/url-fetch'
 import { validateUrl } from '@/lib/url-validation'
@@ -51,7 +52,7 @@ const wrapWithResizeScript = (html: string): string => `
     const ro = new ResizeObserver(() => {
       window.parent.postMessage({ type: 'iframe-resize', height: document.body.scrollHeight }, '*');
     });
-    ro.observe(document.body);
+    ro.observe(document.body);${IN_PAGE_ANCHOR_SCRIPT}
   </script>
   </body></html>
 `
@@ -189,7 +190,7 @@ function EmptyState({
 
 // ── Main preview component ──────────────────────────────────────────
 
-function UrlPreview({ content, documentId }: RendererProps) {
+function UrlPreview({ content, onContentChange, onTitleChange }: RendererProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState<number>(MIN_HEIGHT)
   const [refreshing, setRefreshing] = useState(false)
@@ -211,19 +212,13 @@ function UrlPreview({ content, documentId }: RendererProps) {
   const body = parseUrlBody(content)
 
   // Empty / bare-URL state — delegate to EmptyState with inline form.
-  // The EmptyState's onFetched dispatches a custom event that the
-  // EditorWithProview handles to update document content.
+  // A fetch result goes back to the host through the standard renderer callbacks.
   const handleFetched = useCallback(
     (result: FetchUrlResult) => {
-      // Dispatch a custom event — EditorWithProview listens for this
-      // to update the document's content field.
-      window.dispatchEvent(
-        new CustomEvent('url-preview-fetched', {
-          detail: { documentId, result },
-        }),
-      )
+      onContentChange?.(result.content)
+      onTitleChange?.(result.meta.title ?? result.meta.siteName ?? 'Web Article')
     },
-    [documentId],
+    [onContentChange, onTitleChange],
   )
 
   const handleRefresh = useCallback(async () => {

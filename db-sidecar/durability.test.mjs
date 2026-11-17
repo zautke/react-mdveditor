@@ -98,6 +98,11 @@ test('a startup snapshot lands in the configured backup directory and is readabl
     // by the previous process.
     const second = await startSidecar({ directory })
     try {
+      // startBackups() runs after the "listening" line, so wait for its log line.
+      const deadline = Date.now() + 10_000
+      while (!/backup written/.test(second.output) && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 25))
+      }
       assert.match(second.output, /backup written/)
 
       const snapshots = readdirSync(second.backupDir).filter(n => n.endsWith('.db'))

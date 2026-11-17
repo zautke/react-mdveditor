@@ -6,8 +6,8 @@ import { detect, register, _reset } from '../registry.ts'
 import { isReactText } from './react-text.ts'
 
 const fixture = readFileSync(new URL('../../../../test_samples/react-doctype-exercise/04-new-document-markdown.md', import.meta.url), 'utf8')
-const markdown = { kind: 'markdown', priority: 0, detect: () => true }
-const react = { kind: 'react', priority: 8, detect: isReactText }
+const markdown = { kind: 'markdown', priority: 0, detect: () => true, fileExtensions: [] }
+const react = { kind: 'react', priority: 8, detect: isReactText, fileExtensions: [] }
 
 test('new markdown document stays Markdown when pasted content has a fenced React example', () => {
   _reset()

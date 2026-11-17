@@ -1,3 +1,5 @@
+> **Superseded 2026-11-10** by [DocType Plugin API v2.0.0](document-type-plugin-api.md). Kept for history; do not follow.
+
 # Document Type System Architecture
 
 ## Overview
@@ -199,3 +201,6 @@ sequenceDiagram
 ---
 
 _2026-10-05 (lane-d, append-only): generic lessons from this file promoted to master-kb: [[reference/patterns/content-type-plugin-registry-and-preview-embedding-patterns]] (§1 registry shape). Local content above is unchanged._
+
+_2026-11-08 (append-only): the proposed architecture above shipped. The normative public API, priority ladder, host contract and open findings now live in [document-type-plugin-api.md](document-type-plugin-api.md). This file is retained as design history._
+

@@ -30,13 +30,13 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    hardcoded duplicates, unique ports, …), is declined with a PR reply naming the rule. (2026-10-12:
    an in-file `${MDE_SIDECAR_BIND_ADDR:-127.0.0.1}` default suggested by Codex was applied, then
    reverted in `50b0df3` by user directive.)
-   **Versions (org-wide policy, 2026-10-13):** PATCH bumps only when a PR is merged into `development`
-   (BUILD resets to 0); MINOR bumps when `development` is merged into `main` (PATCH and BUILD reset to 0).
-   See § "Org-wide branch and version policy".
-2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green. A known flake is
+   **Versions (org-wide policy, release-branch exceptions of 2026-10-26):** `development` and `main` use
+   exactly `MAJOR.MINOR.PATCH`. A merge into `development` bumps MINOR (PATCH resets to 0); promoting
+   `development` into `main` bumps MAJOR (MINOR and PATCH reset to 0). See § "Org-wide branch and version policy".
+2. **Static gates:** `pnpm typecheck` 0, `pnpm lint` 0 warnings, `pnpm test` green (for a new document type, `docs/document-type-plugin-api.md` § 7.7 says which suites gate the plugin and how an environment-only failure elsewhere is reported). A known flake is
    named in the run ledger with its evidence, never silently ignored.
 3. **Containers up FIRST.** Rebuild and recreate every container that serves the change
-   (`docker compose -f compose.yml -f compose.dev.yml up -d --build --wait --no-deps frontend-dev`
+   (`docker compose -p mdeditor -f compose.yml -f compose.dev.yml up -d --build --force-recreate --wait --no-deps frontend-dev`
    for :5250; sidecars with plain `compose.yml`). Then:
    - `docker compose ps`: every service `healthy`;
    - prove identity: the dev server serves the changed source (fetch a changed file through the
@@ -50,7 +50,7 @@ evidence-based proof ... the protocol REQUIRES all live-runs be chronicled in a 
    - Drive it like a user: `pwsh scripts/ctl-act-retry.ps1 -Action act -Hwnd <h> -X -Y / -Text / -Keys`
      (or claude-in-chrome `computer` clicks and typing when its extension is connected **in the
      target profile**). JavaScript/DOM evaluation may help diagnose; it is **never** evidence.
-   - Screenshot before and after every action into `docs/browser-runs/<YYYY-MM-DD>-<slug>/`
+   - Screenshot before and after every action. While :5250 serves the checkout you are testing, write them outside it (it is frozen during the run) and copy them into `docs/browser-runs/<YYYY-MM-DD>-<slug>/` afterwards
      (`-Action shot -Out <file>`). Read every screenshot before the next action.
    - Exercise every acceptance criterion of the change, including both branches of any switch
      (e.g. Shared and Isolated preview; narrow and wide viewport).
@@ -78,22 +78,24 @@ Organization-wide (kb `protocols/release/protocol-org-wide-branch-and-version-po
 - `development` is the working branch; every feature/fix branch is cut from it and returns by PR.
 - `main` is the progression of thoroughly tested and verified, across-the-board working versions; it only
   receives `development` by PR.
-- Version stamp `MAJOR.MINOR.PATCH.BUILD-<branch>` (e.g. `1.4.2.0-development`; `<branch>` = the branch the build came from):
+- **Release branches use exactly three numbers.** `development` and `main` carry `MAJOR.MINOR.PATCH`, never a
+  BUILD, a fourth number or a branch suffix (user correction 2026-10-26; supersedes the 2026-10-13 table):
 
   | Event | Bump | Resets |
   |---|---|---|
-  | **Every commit** | BUILD + 1 | — |
-  | PR merged into `development` | PATCH + 1 (the only time PATCH moves) + a new entry in `changeset.md` + the version tagged in git and pushed | BUILD → 0 |
-  | `development` merged into `main` | MINOR + 1 + the version tagged in git and pushed | PATCH → 0, BUILD → 0 |
-  | Breaking change | MAJOR — unchanged by this policy | — |
+  | PR merged into `development` | MINOR + 1, e.g. `1.4.2` → `1.5.0`, + a new entry in `CHANGELOG.md` in the version-bump commit + the version tagged in git and pushed | PATCH → 0 |
+  | `development` promoted into `main` | MAJOR + 1, e.g. `1.5.0` → `2.0.0` + the version tagged in git and pushed; no new `CHANGELOG.md` entry | MINOR → 0, PATCH → 0 |
 
+- Other internal branches may keep `MAJOR.MINOR.PATCH.BUILD-<branch>` with BUILD + 1 per commit. Externally
+  constrained version fields, **including npm `package.json`**, always follow their ecosystem's format:
+  never a four-number stamp there, even on a feature branch.
 - **Deterministic, non-negotiable:** `package.json` `version` is updated in the same step as every bump and
-  immediately afterwards mirrors **exactly** the current deployed release version **in full**, as
-  `MAJOR.MINOR.PATCH.BUILD-<branch>`; never ahead of or behind what is deployed.
-- **Patch bump ritual (non-negotiable):** every patch bump adds a new entry to `changeset.md` and the current
-  version is tagged in git and pushed. Minor bumps are tagged and pushed too, with no `changeset.md` entry.
-- **Tag format:** `v` prefix, **no branch name** — `vMAJOR.MINOR.PATCH.BUILD`, e.g. `v1.4.3.0` (patch bump, on
-  `development`) or `v1.5.0.0` (minor bump, on `main`). The bump level implies the branch.
+  immediately afterwards mirrors **exactly** the current release version (`MAJOR.MINOR.PATCH`); never ahead of
+  or behind what is deployed.
+- **Release notes:** `CHANGELOG.md` is the single release-notes file. There is no `changeset.md`.
+- **Tag format:** `v` prefix, **no branch name** and no fourth number — `vMAJOR.MINOR.PATCH`, e.g. `v1.5.0`
+  (merge into `development`) or `v2.0.0` (promotion to `main`).
+- Canonical protocol: kb `protocols/release/protocol-org-wide-branch-and-version-policy-development-and-main`.
 
 - **Planned, mandatory once built:** a battery of end-to-end and cross-concern tests — a full exercise of
   the set of all possible user paths through all functionality — must pass **in its 100 % entirety** before

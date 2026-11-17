@@ -1,9 +1,6 @@
 import { memo } from 'react'
 import { ViteMDXDCodeBlock } from './MdxCodeblock'
-
-export interface RendererProps {
-  content: string
-}
+import type { RendererProps } from '@/lib/document-types/types'
 
 const JsonPreview = memo(({ content }: RendererProps) => {
   let displayContent = content

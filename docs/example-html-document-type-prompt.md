@@ -1,3 +1,5 @@
+> **Superseded 2026-11-10** by [DocType Plugin API v2.0.0](document-type-plugin-api.md). Kept for history; do not follow.
+
 # Example Agentic Prompt: Adding HTML Document Type
 
 This is a concrete, worked example of adding a new document type (HTML) to the mdeditor application using the plugin-based document type registry. It serves as the reference implementation that the generic metaprompt is modeled after.

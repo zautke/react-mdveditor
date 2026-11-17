@@ -1,8 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { releaseNoTransition } from '@abmex/ui/theme-toggle'
-// Switch between Apps:
-import App from './components/markdown/EditorWithProview'
+import DocumentWorkspace from './app/DocumentWorkspace'
 // import App from './components/ui/DesignTokenDemo'  // Design token testing
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { UserSettingsProvider } from '@/lib/user-settings'
@@ -16,7 +15,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <SidecarStatusProvider>
       <UserSettingsProvider>
         <TooltipProvider delayDuration={300}>
-          <App />
+          <DocumentWorkspace />
           <ThemedToaster />
         </TooltipProvider>
       </UserSettingsProvider>

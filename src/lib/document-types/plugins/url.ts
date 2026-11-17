@@ -12,6 +12,8 @@
 import { lazy, Suspense, createElement } from 'react'
 import { Globe } from 'lucide-react'
 import type { DocumentTypePlugin, RendererProps } from '../types'
+import { fetchUrlContent } from '@/lib/url-fetch'
+import { isHttpUrl } from '@/lib/url-validation'
 
 // ── Lazy renderer ───────────────────────────────────────────────────
 // UrlPreview is only loaded when a URL document is opened.
@@ -20,7 +22,7 @@ const LazyUrlPreview = lazy(
   () => import('@/components/markdown/UrlPreview'),
 )
 
-function UrlRendererWrapper({ content, documentId }: RendererProps) {
+function UrlRendererWrapper(props: RendererProps) {
   return createElement(
     Suspense,
     {
@@ -30,7 +32,7 @@ function UrlRendererWrapper({ content, documentId }: RendererProps) {
         'Loading article preview\u2026',
       ),
     },
-    createElement(LazyUrlPreview, { content, documentId }),
+    createElement(LazyUrlPreview, props),
   )
 }
 UrlRendererWrapper.displayName = 'UrlRendererWrapper'
@@ -64,6 +66,8 @@ const defaultUrlContent = ''
 export const urlPlugin: DocumentTypePlugin = {
   kind: 'url',
   label: 'Web Article',
+  chipCode: 'URL',
+  group: 'Data & web',
   icon: Globe,
   detect: isUrlContent,
   priority: 6,
@@ -75,4 +79,12 @@ export const urlPlugin: DocumentTypePlugin = {
   defaultContent: defaultUrlContent,
   defaultTitle: (n: number) => `Article-${n}`,
   tabColor: 'oklch(0.62 0.15 245)',
+  ingest: (text: string) =>
+    isHttpUrl(text)
+      ? () =>
+          fetchUrlContent(text.trim()).then((r) => ({
+            content: r.content,
+            title: r.meta.title ?? r.meta.siteName ?? 'Web Article',
+          }))
+      : null,
 }
