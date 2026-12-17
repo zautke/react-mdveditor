@@ -143,13 +143,8 @@ const InputPane = memo(({
   return (
     <section
       aria-label="Document source editor"
-      className={cn(
-        "transition-all duration-400 ease-out",
-        "will-change-[flex,opacity] transform-gpu backface-hidden",
-        isExpanded
-          ? "flex-[0] w-0 min-w-0 p-0 border-0 opacity-0 overflow-hidden"
-          : "flex-1 p-4 border-r border-border opacity-100"
-      )}
+      hidden={isExpanded}
+      className="min-w-0 flex-1 p-4 border-r border-border"
     >
       <div className="flex items-center mb-4">
         <h3 id={headingId} className="m-0 text-lg font-semibold text-foreground">Editor</h3>
