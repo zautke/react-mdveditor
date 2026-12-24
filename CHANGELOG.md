@@ -2,8 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Render directory trees in Markdown with expandable folders and source view (`feat/directory-tree-markdown`)
+  - 177 · [b17feee](https://github.com/zautke/react-mdveditor/commit/b17feee4425c264a8b263d718737ce3cb97d2feb) feat(markdown): render directory-tree code fences as collapsible trees
 
 ## [1.1.0] - 2026-11-16
 
@@ -77,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Correct the palette demo's D65 color conversion and handle bare fragment links safely.
 - Remove the stale worktree gitlink and ignore generated agent directories.
 
-## [Unreleased] - 2026-08-16
+## Historical unversioned changes - 2026-08-16
 
 ### Changed
 - **Repository consolidation.** `main` and `development` had diverged into two
