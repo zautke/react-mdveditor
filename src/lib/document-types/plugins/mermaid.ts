@@ -49,9 +49,11 @@ const mermaidStarters = [
 /**
  * Returns `true` when `text` looks like raw mermaid diagram source.
  *
- * Checks whether the first non-empty line starts with one of the
- * known mermaid diagram keywords.  Skips a leading YAML frontmatter
- * block (--- ... ---) so that diagrams with per-diagram config are
+ * Checks that the first non-empty line is a known mermaid keyword, optionally
+ * followed by ':', a direction (TD, LR, ...), 'title ...' or a type modifier,
+ * and that a body follows: at least one more non-empty line, or statements after a `;` on the same line.  Leading `%%` comment/directive
+ * lines are skipped before that check.  Skips a leading YAML
+ * frontmatter block (--- ... ---) so that diagrams with per-diagram config are
  * detected correctly.  Fast, pure, and deterministic.
  */
 export function isMermaidText(text: string): boolean {
@@ -64,8 +66,31 @@ export function isMermaidText(text: string): boolean {
     if (fm) content = content.slice(fm[0].length).trimStart()
   }
 
-  const firstWord = content.toLowerCase().split(/[\s\n]/)[0]
-  return mermaidStarters.some((starter) => firstWord === starter)
+  // A lone header is not a diagram yet, and prose such as "Timeline of the
+  // project" must not match: demand a body line and a clean header tail.
+  // Leading `%%` lines are Mermaid comments and `%%{init: ...}%%` directives. They may
+  // precede the header, but they are not it: what follows must still be a diagram.
+  const lines = content.split(/\r?\n/).filter((line) => line.trim())
+  while (lines.length > 0 && lines[0].trimStart().startsWith('%%')) lines.shift()
+  // One physical line is still a diagram when statements follow the header after a
+  // semicolon (`flowchart TD; A-->B`); the header is then the part before it.
+  // Only with a direction or modifier after the keyword: prose such as "Timeline; then
+  // nothing" must not match.
+  const singleLine = lines.length === 1
+  if (singleLine) {
+    const semi = lines[0].indexOf(';')
+    if (semi < 0 || !lines[0].slice(semi + 1).trim()) return false
+    lines[0] = lines[0].slice(0, semi)
+  }
+  if (lines.length < 1) return false
+  const header = lines[0].trim().toLowerCase().match(/^([a-z0-9-]+)(.*)$/)
+  if (!header || !mermaidStarters.some((starter) => starter === header[1])) return false
+  const tail = header[2]
+  return (
+    (tail === '' && !singleLine) ||
+    (tail.startsWith(':') && !singleLine) ||
+    /^\s+(?:t[bd]|bt|rl|lr|title|showdata|horizontal|vertical)(?![a-z0-9])/.test(tail)
+  )
 }
 
 // ── Renderer wrapper ────────────────────────────────────────────────
@@ -99,6 +124,8 @@ const defaultMermaidContent = `flowchart TD
 export const mermaidPlugin: DocumentTypePlugin = {
   kind: 'mermaid',
   label: 'Mermaid Diagram',
+  chipCode: 'MMD',
+  group: 'Diagrams',
   icon: GitBranch,
   detect: isMermaidText,
   priority: 10,

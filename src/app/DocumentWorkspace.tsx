@@ -11,22 +11,27 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { loadState, saveState, subscribeToState, peekState, markDeleted, flushOnUnload } from '@/lib/storage'
-import { documentTypeRegistry } from '@/lib/document-types'
+import { adoptMerged } from '@/lib/adopt-merged'
+import { documentTypeRegistry, DOCUMENT_GROUPS, FALLBACK_KIND } from '@/lib/document-types'
 import { validateFile } from '@/lib/file-validation'
-import { isHttpUrl } from '@/lib/url-validation'
 import { UrlInputModal } from '@/components/markdown/UrlInputModal'
 import { SettingsDialog } from '@/components/ui/settings-dialog'
 import { PersistenceStatus } from '@/components/ui/persistence-status'
 import { useUserSettings } from '@/lib/user-settings'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { useResolvedTheme, useThemeTransitioning } from '@/lib/theme'
-import { fetchUrlContent } from '@/lib/url-fetch'
 import type { FetchUrlResult } from '@/lib/url-fetch'
-import { isExcalidrawContentValid } from '@/lib/excalidraw-file'
 
 // ── ARIA: status announcement for preview updates ───────────────────
 const PREVIEW_DEBOUNCE_MS = 1500
 const SWITCHER_SHORTCUT = 'Ctrl+K'
+
+// File picker: every registered extension plus plain-text formats that open as fallback-kind documents.
+const FILE_PICKER_ACCEPT = [
+  'text/*',
+  ...documentTypeRegistry.allExtensions(),
+  ...['.yaml', '.yml', '.toml', '.xml', '.csv', '.tsv', '.log', '.cfg', '.ini', '.conf', '.sh', '.bash', '.zsh', '.fish', '.py', '.rb', '.rs', '.go', '.java', '.kt', '.swift', '.c', '.cpp', '.h', '.hpp', '.css', '.scss', '.sass', '.less', '.sql', '.graphql', '.gql', '.env', '.gitignore', '.editorconfig', '.prettierrc', '.eslintrc'],
+].join(',')
 
 // ── Document model ──────────────────────────────────────────────────
 // `kind` links each document to a registered plugin via the registry.
@@ -123,12 +128,14 @@ const InputPane = memo(({
   onPaste,
   isExpanded,
   editorId,
+  label,
 }: {
   content: string
   onContentChange: (value: string) => void
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void
   isExpanded: boolean
   editorId: string
+  label: string
 }) => {
   const headingId = `${editorId}-heading`
   const helpId = `${editorId}-help`
@@ -167,13 +174,14 @@ const InputPane = memo(({
         placeholder="Start typing..."
       />
       <div id={helpId} className="sr-only">
-        Write markdown here. The preview updates automatically in the adjacent panel.
+        Write {label} here. The preview updates automatically in the adjacent panel.
       </div>
     </section>
   )
 }, (prevProps, nextProps) => {
   return prevProps.content === nextProps.content &&
-         prevProps.isExpanded === nextProps.isExpanded
+         prevProps.isExpanded === nextProps.isExpanded &&
+         prevProps.label === nextProps.label
 })
 InputPane.displayName = 'InputPane'
 
@@ -184,11 +192,13 @@ const RenderPane = memo(({
   kind,
   documentId,
   onContentChange,
+  onTitleChange,
 }: {
   content: string
   kind: string
   documentId: string
   onContentChange?: (next: string) => void
+  onTitleChange?: (title: string) => void
 }) => {
   const plugin = documentTypeRegistry.get(kind)
   return (
@@ -210,22 +220,23 @@ const RenderPane = memo(({
           content,
           documentId,
           onContentChange,
+          onTitleChange,
           mode: plugin.layout === 'canvas' ? 'editor' : 'preview',
         })}
       </div>
     </Suspense>
   )
 }, (prevProps, nextProps) => {
+  // Callbacks are not compared: they close over doc.id and stable setters only.
   return prevProps.content === nextProps.content &&
          prevProps.kind === nextProps.kind &&
-         prevProps.documentId === nextProps.documentId &&
-         prevProps.onContentChange === nextProps.onContentChange
+         prevProps.documentId === nextProps.documentId
 })
 RenderPane.displayName = 'RenderPane'
 
 // ── External file injection (CLI: `mde file.md`) ─────────────────────
 
-interface MdeFilePayload { title: string; content: string; filePath: string }
+interface MdeFilePayload { id?: string; title: string; content: string; filePath: string }
 
 interface SavePickerFileHandle {
   readonly name: string
@@ -271,20 +282,9 @@ const saveBlobWithAnchor = (blob: Blob, filename: string) => {
   URL.revokeObjectURL(url)
 }
 
-/**
- * Detect LaTeX delimiters and convert to markdown-compatible math.
- * Pure function — no side effects.
- */
-function convertLatexDelimiters(text: string): string {
-  const hasInline = /\\\(.+?\\\)/.test(text)
-  const hasBlock = /\\\[.+?\\\]/s.test(text)
-  if (!hasInline && !hasBlock) return text
-
-  let converted = text
-  converted = converted.replace(/\\\((.+?)\\\)/g, (_, eq: string) => '$' + eq.trim() + '$')
-  converted = converted.replace(/\\\[(.+?)\\\]/gs, (_, eq: string) => '\n$$\n' + eq.trim() + '\n$$\n')
-  return converted
-}
+/** Apply the kind's `normalize` hook to ingested text (identity when the plugin has none). */
+const normalizeFor = (kind: string, text: string): string =>
+  documentTypeRegistry.get(kind).normalize?.(text) ?? text
 
 // ── Main component ──────────────────────────────────────────────────
 
@@ -302,12 +302,12 @@ function createFirstRunDocument(): EditorDocument {
     id: generateDocId(),
     title: 'Untitled-1',
     content: initialContent,
-    kind: 'markdown',
+    kind: FALLBACK_KIND,
     persistedToFileSystem: false,
   }
 }
 
-function App() {
+function DocumentWorkspace() {
   // Multi-document state — hydrated from the SQLite sidecar after mount. It starts
   // EMPTY rather than with a default document: hydration is async, so seeding a
   // default here would render a tab for a document that is about to be replaced,
@@ -325,6 +325,12 @@ function App() {
   // Gates the persistence effects so the initial defaults aren't written back
   // before the sidecar has hydrated real state (which would clobber the DB).
   const hydratedRef = useRef(false)
+  // The latest rendered list, and each document exactly as last handed to storage (or
+  // adopted from it). A document object that differs from its entry here holds an edit
+  // storage has not seen; adopting a merge must not overwrite it.
+  const documentsRef = useRef<EditorDocument[]>([])
+  const lastSavedRef = useRef(new Map<string, EditorDocument>())
+  useEffect(() => { documentsRef.current = documents }, [documents])
 
   // Id of an untouched first-run placeholder, if we had to invent one because
   // hydration found nothing. While the list is exactly that one pristine document
@@ -372,7 +378,13 @@ function App() {
     if (!hydratedRef.current) return
     if (isUntouchedPlaceholder(documents)) return
     placeholderIdRef.current = null
-    const timer = setTimeout(() => { void saveState('documents', documents) }, 500)
+    const timer = setTimeout(() => {
+      // The ref, not this closure's list: a merge adopted since (the ref is set at once,
+      // React commits a task later) must not be answered with the pre-merge list.
+      const latest = documentsRef.current
+      lastSavedRef.current = new Map(latest.map(d => [d.id, d]))
+      void saveState('documents', latest)
+    }, 500)
     return () => clearTimeout(timer)
   }, [documents])
 
@@ -390,18 +402,17 @@ function App() {
 
   const activeDoc = documents.find(d => d.id === activeDocId) || documents[0]
   const activeContent = activeDoc?.content || ''
-  const activeKind = activeDoc?.kind || 'markdown'
+  const activeKind = activeDoc?.kind || FALLBACK_KIND
   const activePlugin = documentTypeRegistry.get(activeKind)
-  const activeUsesCanvasLayout = useMemo(() => {
-    if (activePlugin.layout !== 'canvas') return false
-    if (activePlugin.kind === 'excalidraw') return isExcalidrawContentValid(activeContent)
-    return true
-  }, [activeContent, activePlugin])
+  const activeUsesCanvasLayout = useMemo(
+    () => activePlugin.layout === 'canvas' && (activePlugin.canUseCanvas?.(activeContent) ?? true),
+    [activeContent, activePlugin],
+  )
 
   // handleNewTab — placed before tabs/menu so useMemo closures can capture it safely.
   // Uses functional updater to read docs.length inside setState, removing the
   // dependency on `documents.length` and making this callback fully stable.
-  const handleNewTab = useCallback((kind: string = 'markdown') => {
+  const handleNewTab = useCallback((kind: string = FALLBACK_KIND) => {
     const plugin = documentTypeRegistry.get(kind)
     const newId = generateDocId()
     setDocuments(docs => {
@@ -420,14 +431,14 @@ function App() {
   // createDocFromText — create a new document from raw text (Open-in-MDE panel).
   // Kind is auto-detected from content; mirrors handleNewTab's id/title flow.
   const createDocFromText = useCallback((text: string) => {
-    const kind = documentTypeRegistry.detect(text) ?? 'markdown'
+    const kind = documentTypeRegistry.detect(text) ?? FALLBACK_KIND
     const plugin = documentTypeRegistry.get(kind)
     const newId = generateDocId()
     setDocuments(docs => {
       const newDoc: EditorDocument = {
         id: newId,
         title: plugin.defaultTitle(docs.length + 1),
-        content: text,
+        content: normalizeFor(kind, text),
         kind: plugin.kind,
         persistedToFileSystem: false,
       }
@@ -454,21 +465,23 @@ function App() {
       const seenFilePaths = new Set(
         next.map(doc => doc.filePath).filter((filePath): filePath is string => Boolean(filePath))
       )
+      const seenIds = new Set(next.map(doc => doc.id))
       for (const file of files) {
-        if (seenFilePaths.has(file.filePath)) continue
-        const ext = file.filePath.includes('.')
-          ? `.${file.filePath.split('.').pop() ?? ''}`
-          : ''
-        const kind = documentTypeRegistry.getByExtension(ext)?.kind
+        // The server derives `id` from the path, so a second delivery of the same open
+        // (websocket event plus the pending queue, or another tab) is skipped here.
+        if (seenFilePaths.has(file.filePath) || (file.id && seenIds.has(file.id))) continue
+        const baseName = file.filePath.split(/[\\/]/).pop() ?? file.filePath
+        const kind = documentTypeRegistry.getByFileName(baseName)?.plugin.kind
           ?? documentTypeRegistry.detect(file.content)
-        const newId = generateDocId()
+        const newId = file.id ?? generateDocId()
+        seenIds.add(newId)
         lastId = newId
         next = [
           ...next,
           {
             id: newId,
-            title: file.title,
-            content: file.content,
+            title: documentTypeRegistry.stripExtension(baseName),
+            content: normalizeFor(kind, file.content),
             kind,
             persistedToFileSystem: true,
             filePath: file.filePath,
@@ -486,6 +499,10 @@ function App() {
   // `hydratedRef` last is what unlocks the persistence effects above.
   useEffect(() => {
     let cancelled = false
+    // Files the CLI delivers over the websocket while hydration is still running. Opening
+    // them at once would be undone by the `setDocuments(loaded)` below, and the server
+    // does not queue what it delivered, so they are held here until hydration is done.
+    const early: MdeFilePayload[] = []
     void (async () => {
       const [savedDocs, savedActive, savedExpanded] = await Promise.all([
         loadState<EditorDocument[]>('documents', []),
@@ -495,11 +512,13 @@ function App() {
       if (cancelled) return
       if (savedDocs.length > 0) {
         // Migration: backfill `kind` for documents saved before the registry existed.
-        setDocuments(savedDocs.map(doc => ({
+        const loaded = savedDocs.map(doc => ({
           ...doc,
           kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
           persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
-        })))
+        }))
+        lastSavedRef.current = new Map(loaded.map(d => [d.id, d]))
+        setDocuments(loaded)
         // A missing or stale active id would leave no tab selected and no panel rendered.
         setActiveDocId(savedDocs.some(doc => doc.id === savedActive) ? savedActive : (savedDocs[0]?.id ?? ''))
       } else {
@@ -519,6 +538,7 @@ function App() {
       // documents. That invariant lives in storage.ts; here we only ensure the
       // initial render isn't itself treated as a user edit.
       hydratedRef.current = true
+      if (early.length > 0) openExternalFiles(early.splice(0))
 
       // CLI: apply files queued by `mde file.md`, appended after hydration.
       try {
@@ -531,7 +551,10 @@ function App() {
     })()
 
     if (import.meta.hot) {
-      import.meta.hot.on('mde:open-files', (data: { files: MdeFilePayload[] }) => openExternalFiles(data.files))
+      import.meta.hot.on('mde:open-files', (data: { files: MdeFilePayload[] }) => {
+        if (hydratedRef.current) openExternalFiles(data.files)
+        else early.push(...data.files)
+      })
     }
 
     return () => { cancelled = true }
@@ -549,11 +572,20 @@ function App() {
     return subscribeToState(() => {
       const merged = peekState<EditorDocument[]>('documents', [])
       if (merged.length === 0) return
-      setDocuments(merged.map(doc => ({
-        ...doc,
-        kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
-        persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
-      })))
+      // Per document, keeping what storage has not seen (see adoptMerged).
+      const adopted = adoptMerged(
+        merged.map(doc => ({
+          ...doc,
+          kind: doc.kind ?? documentTypeRegistry.detect(doc.content),
+          persistedToFileSystem: doc.persistedToFileSystem ?? Boolean(doc.filePath),
+        })),
+        documentsRef.current,
+        lastSavedRef.current,
+        placeholderIdRef.current,
+      )
+      lastSavedRef.current = adopted.saved
+      documentsRef.current = adopted.next
+      setDocuments(adopted.next)
     })
   }, [])
 
@@ -561,8 +593,14 @@ function App() {
   // typing loses those edits. sendBeacon survives unload where fetch does not.
   useEffect(() => {
     const flushNow = () => {
+      // Before hydration `documents` is the empty initial list; flushing it would
+      // overwrite a real offline buffer.
+      if (!hydratedRef.current) return
       if (isUntouchedPlaceholder(documents)) return
-      flushOnUnload('documents', documents)
+      // The ref, not the closure's list: see the debounced save.
+      const latest = documentsRef.current
+      lastSavedRef.current = new Map(latest.map(d => [d.id, d]))
+      flushOnUnload('documents', latest)
       flushOnUnload('activeDocId', activeDocId)
     }
     // `pagehide`/`beforeunload` fire unconditionally: the visibility guard belongs
@@ -595,6 +633,8 @@ function App() {
         label: doc.title,
         kind: doc.kind,
         kindLabel: plugin.label,
+        chipCode: plugin.chipCode,
+        group: plugin.group,
         icon: createElement(plugin.icon, { className: 'h-3.5 w-3.5 shrink-0', 'data-slot': 'icon', 'aria-hidden': true } as Record<string, unknown>),
         closable: documents.length > 1,
         color: plugin.tabColor,
@@ -604,24 +644,18 @@ function App() {
     [docMetaKey]
   )
 
-  // Short kind codes for the sheet chip; 176px tabs cannot afford the full label.
-  const KIND_CODE: Record<string, string> = { markdown: 'MD', mermaid: 'MMD', graphviz: 'DOT', json: 'JSON', html: 'HTML', react: 'TSX', url: 'URL' }
-
   const tabIds = useMemo(() => tabs.map(t => t.id), [tabs])
   // Drag announcements name tabs by title, not by document id.
   const tabLabel = useCallback((id: string) => tabs.find(t => t.id === id)?.label ?? id, [tabs])
 
-  // Switcher groups: Markdown / Diagrams / Data & web, derived from the plugin kind.
+  // Switcher groups: each plugin declares its `group`; DOCUMENT_GROUPS fixes the order.
   const switcherGroups: SwitcherGroup[] = useMemo(() => {
-    const groupOf = (kind: string) =>
-      kind === 'markdown' ? 'Markdown' : kind === 'mermaid' || kind === 'graphviz' ? 'Diagrams' : 'Data & web'
     const buckets = new Map<string, SwitcherItem[]>()
     for (const t of tabs) {
-      const g = groupOf(t.kind)
-      if (!buckets.has(g)) buckets.set(g, [])
-      buckets.get(g)!.push({ value: t.id, label: t.label, meta: t.kindLabel, color: t.color })
+      if (!buckets.has(t.group)) buckets.set(t.group, [])
+      buckets.get(t.group)!.push({ value: t.id, label: t.label, meta: t.kindLabel, color: t.color })
     }
-    return ['Markdown', 'Diagrams', 'Data & web']
+    return DOCUMENT_GROUPS
       .filter(g => buckets.has(g))
       .map(label => ({ label, items: buckets.get(label)! }))
   }, [tabs])
@@ -637,7 +671,7 @@ function App() {
     documentTypeRegistry.all().map(plugin => ({
       id: `new-${plugin.kind}`,
       label: `New ${plugin.label}`,
-      icon: createElement(plugin.icon, { className: 'h-4 w-4' } as Record<string, unknown>),
+      icon: createElement(plugin.icon, { className: 'h-4 w-4' }),
       onSelect: () => handleNewTab(plugin.kind),
     })),
     [handleNewTab]
@@ -670,38 +704,45 @@ function App() {
 
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const pastedText = e.clipboardData.getData('text/plain')
-    const converted = convertLatexDelimiters(pastedText)
-
-    // Always compute the resulting full text and detect document kind.
-    // This enables auto-detection when pasting HTML/mermaid into an empty doc.
     const textarea = e.currentTarget
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
-    const resultingText = activeContent.substring(0, start) + converted + activeContent.substring(end)
-    const detectedKind = documentTypeRegistry.detect(resultingText)
+    const before = activeContent.substring(0, start)
+    const after = activeContent.substring(end)
+    const rawText = before + pastedText + after
 
-    if (converted !== pastedText || detectedKind !== activeKind) {
-      // Either LaTeX was converted OR document kind changed — handle manually
+    // Empty doc: detect the kind on the raw text (HTML/mermaid/...), then normalize it.
+    // Non-empty doc: keep the kind and normalize only the pasted fragment.
+    const isEmpty = !activeContent.trim()
+    const detectedKind = isEmpty ? documentTypeRegistry.detect(rawText) : activeKind
+    const resultingText = isEmpty
+      ? normalizeFor(detectedKind, rawText)
+      : before + normalizeFor(detectedKind, pastedText) + after
+
+    if (resultingText !== rawText || detectedKind !== activeKind) {
+      // Either the text was normalized OR document kind changed — handle manually
       e.preventDefault()
       setDocuments(docs => docs.map(d =>
         d.id === activeDocId ? { ...d, content: resultingText, kind: detectedKind } : d
       ))
       setTimeout(() => {
-        textarea.selectionStart = textarea.selectionEnd = start + converted.length
+        textarea.selectionStart = textarea.selectionEnd = resultingText.length - after.length
         textarea.focus()
       }, 0)
     }
-    // Otherwise: no LaTeX and same kind — let browser handle paste normally
+    // Otherwise: nothing normalized and same kind — let browser handle paste normally
   }, [activeContent, activeDocId, activeKind])
 
   // ── URL modal success handler ────────────────────────────────────
-  // Defined before handleDrop because auto-fetch mode calls it directly.
   const handleUrlModalSuccess = useCallback((result: FetchUrlResult) => {
     const newId = generateDocId()
     const title = result.meta.title ?? result.meta.siteName ?? 'Web Article'
+    // The claiming plugin names the kind; the thunk is deliberately not run.
+    const kind = documentTypeRegistry.findIngestor(result.meta.sourceUrl)?.plugin.kind
+      ?? documentTypeRegistry.detect(result.content)
     setDocuments(docs => [
       ...docs,
-      { id: newId, title, content: result.content, kind: 'url', persistedToFileSystem: false },
+      { id: newId, title, content: result.content, kind, persistedToFileSystem: false },
     ])
     setActiveDocId(newId)
   }, [])
@@ -714,32 +755,38 @@ function App() {
     // Plain text drop — check for URL first, then open as new tab
     const text = e.dataTransfer.getData('text/plain')
     if (text) {
-      // URL drop → auto-fetch or open modal depending on user setting
-      if (isHttpUrl(text)) {
-        const trimmedUrl = text.trim()
+      // A plugin claims the text (e.g. a URL) → auto-fetch or open modal depending on user setting
+      const ingestor = documentTypeRegistry.findIngestor(text)
+      if (ingestor) {
+        const openModal = () => {
+          setUrlModalPrefill(text.trim())
+          setUrlModalOpen(true)
+        }
         if (settings.urlDragAutoFetch) {
           // Auto-fetch: skip modal, create document directly.
           // On failure, fall back to the confirmation modal.
-          fetchUrlContent(trimmedUrl)
-            .then(handleUrlModalSuccess)
-            .catch(() => {
-              setUrlModalPrefill(trimmedUrl)
-              setUrlModalOpen(true)
+          ingestor.run()
+            .then(({ content, title }) => {
+              const newId = generateDocId()
+              setDocuments(docs => [
+                ...docs,
+                { id: newId, title, content, kind: ingestor.plugin.kind, persistedToFileSystem: false },
+              ])
+              setActiveDocId(newId)
             })
+            .catch(openModal)
         } else {
-          setUrlModalPrefill(trimmedUrl)
-          setUrlModalOpen(true)
+          openModal()
         }
         return
       }
-      const converted = convertLatexDelimiters(text)
-      const detectedKind = documentTypeRegistry.detect(converted)
+      const detectedKind = documentTypeRegistry.detect(text)
       const newId = generateDocId()
       setDocuments(docs => {
           const newDoc: EditorDocument = {
             id: newId,
             title: documentTypeRegistry.get(detectedKind).defaultTitle(docs.length + 1),
-            content: converted,
+            content: normalizeFor(detectedKind, text),
             kind: detectedKind,
             persistedToFileSystem: false,
           }
@@ -760,17 +807,15 @@ function App() {
       }
       const reader = new FileReader()
       reader.onload = (event) => {
-        const content = event.target?.result as string
-        if (content) {
-          const converted = convertLatexDelimiters(content)
-          const ext = file.name.includes('.') ? `.${file.name.split('.').pop() ?? ''}` : ''
-          const pluginByExt = documentTypeRegistry.getByExtension(ext)
-          const kind = pluginByExt?.kind ?? documentTypeRegistry.detect(converted)
+        const content = event.target?.result
+        // An empty file still opens (as an empty tab).
+        if (typeof content === 'string') {
+          const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
           const newId = generateDocId()
           const newDoc: EditorDocument = {
             id: newId,
             title: documentTypeRegistry.stripExtension(file.name),
-            content: converted,
+            content: normalizeFor(kind, content),
             kind,
             persistedToFileSystem: true,
             // Browsers only expose the filename for dropped files (no OS path).
@@ -782,7 +827,7 @@ function App() {
       }
       reader.readAsText(file)
     }
-  }, [settings.urlDragAutoFetch, handleUrlModalSuccess])
+  }, [settings.urlDragAutoFetch])
 
   const handleDocumentContentChange = useCallback((documentId: string, value: string) => {
     setDocuments(docs => docs.map(d =>
@@ -857,17 +902,15 @@ function App() {
 
     const reader = new FileReader()
     reader.onload = (event) => {
-      const content = event.target?.result as string
-      if (content) {
-        const converted = convertLatexDelimiters(content)
-        const ext = file.name.includes('.') ? `.${file.name.split('.').pop() ?? ''}` : ''
-        const pluginByExt = documentTypeRegistry.getByExtension(ext)
-        const kind = pluginByExt?.kind ?? documentTypeRegistry.detect(converted)
+      const content = event.target?.result
+      // An empty file still opens (as an empty tab).
+      if (typeof content === 'string') {
+        const kind = documentTypeRegistry.getByFileName(file.name)?.plugin.kind ?? documentTypeRegistry.detect(content)
         const newId = generateDocId()
         const newDoc: EditorDocument = {
           id: newId,
           title: documentTypeRegistry.stripExtension(file.name),
-          content: converted,
+          content: normalizeFor(kind, content),
           kind,
           persistedToFileSystem: true,
           // Browsers only expose the filename for uploaded files (no OS path).
@@ -888,8 +931,9 @@ function App() {
     const savePickerWindow = window as SavePickerWindow
 
     if (savePickerWindow.showSaveFilePicker) {
+      let handle: SavePickerFileHandle | null = null
       try {
-        const handle = await savePickerWindow.showSaveFilePicker({
+        handle = await savePickerWindow.showSaveFilePicker({
           // Uses the current tab title as the Save dialog's default file name.
           suggestedName: filename,
           startIn: 'downloads',
@@ -902,26 +946,40 @@ function App() {
             },
           ],
         })
-        const writable = await handle.createWritable()
-        await writable.write(blob)
-        await writable.close()
-        setDocuments(docs => docs.map(d =>
-          d.id === activeDocId
-            ? {
-                ...d,
-                title: handle.name,
-                persistedToFileSystem: true,
-                filePath: d.filePath ?? handle.name,
-              }
-            : d
-        ))
-        return
       } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return
+        // Only a dismissed dialog is the user's "no". Anything else falls back below.
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          // The browser gives the same error for a cancelled dialog and for a file it
+          // refused after "Save"; the message is the only way to tell them apart later.
+          console.info('[FileSave] No file chosen:', error.message)
+          return
+        }
         console.warn('[FileSave] Save picker failed, falling back to browser download.', error)
       }
+      if (handle) {
+        try {
+          const writable = await handle.createWritable()
+          await writable.write(blob)
+          await writable.close()
+          const savedName = handle.name
+          setDocuments(docs => docs.map(d =>
+            d.id === activeDocId
+              ? {
+                  ...d,
+                  title: savedName,
+                  persistedToFileSystem: true,
+                  filePath: d.filePath ?? savedName,
+                }
+              : d
+          ))
+          return
+        } catch (error) {
+          // The user chose a file, so a failed write must not pass silently (the browser
+          // reports a blocked write as AbortError too): say so and download instead.
+          console.warn('[FileSave] Writing the chosen file failed, falling back to browser download.', error)
+        }
+      }
     }
-
     saveBlobWithAnchor(blob, filename)
     setDocuments(docs => docs.map(d =>
       d.id === activeDocId
@@ -934,23 +992,6 @@ function App() {
         : d
     ))
   }, [activeContent, activeKind, activeDoc?.title, activeDocId])
-
-  // ── URL preview inline-fetch event listener ──────────────────────
-  // UrlPreview's EmptyState dispatches 'url-preview-fetched' when a
-  // user fetches a URL from within the empty-state form.
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const { documentId, result } = (e as CustomEvent<{ documentId: string; result: FetchUrlResult }>).detail
-      const nextTitle = result.meta.title ?? result.meta.siteName ?? 'Web Article'
-      setDocuments(docs => docs.map(d =>
-        d.id === documentId
-          ? { ...d, title: nextTitle, content: result.content, kind: 'url', persistedToFileSystem: false }
-          : d
-      ))
-    }
-    window.addEventListener('url-preview-fetched', handler)
-    return () => window.removeEventListener('url-preview-fetched', handler)
-  }, [])
 
   // ── ARIA: unique IDs and live-region state ───────────────────────
   const editorId = useId()
@@ -973,7 +1014,7 @@ function App() {
 
   const newTabControl = (
     <NewTabDropdown
-      onNewTab={() => handleNewTab('markdown')}
+      onNewTab={() => handleNewTab(FALLBACK_KIND)}
       menuItems={newTabMenuItems}
       newButtonClassName="app-icon-button app-icon-button-segment"
       orientation="horizontal"
@@ -983,7 +1024,7 @@ function App() {
               const renderTab = (t: typeof tabs[number], rail: boolean) => (
                 <SortableTab key={t.id} value={t.id} color={t.color}>
                   {/* Sheet tabs lead with the kind chip (folder-tab mockup); the rail keeps the icon */}
-                  {rail ? t.icon : <Tabs.Tab.Chip>{KIND_CODE[t.kind] ?? t.kind}</Tabs.Tab.Chip>}
+                  {rail ? t.icon : <Tabs.Tab.Chip>{t.chipCode}</Tabs.Tab.Chip>}
                   <Tabs.Tab.Label onRename={(name) => handleRenameTab(t.id, name)}>{t.label}</Tabs.Tab.Label>
                   {t.closable && <Tabs.Tab.Close onClose={() => handleDeleteTab(t.id)} />}
                   {rail && <Tabs.Tab.Meta>{t.kindLabel}</Tabs.Tab.Meta>}
@@ -1022,7 +1063,7 @@ function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="text/*,.md,.mdx,.markdown,.mmd,.mermaid,.jsx,.tsx,.html,.htm,.json,.excalidraw,.yaml,.yml,.toml,.xml,.csv,.tsv,.log,.cfg,.ini,.conf,.sh,.bash,.zsh,.fish,.py,.rb,.rs,.go,.java,.kt,.swift,.c,.cpp,.h,.hpp,.css,.scss,.sass,.less,.sql,.graphql,.gql,.env,.gitignore,.editorconfig,.prettierrc,.eslintrc"
+        accept={FILE_PICKER_ACCEPT}
         onChange={handleFileInputChange}
         className="hidden"
         aria-hidden="true"
@@ -1053,7 +1094,13 @@ function App() {
               "max-sm:[&_button]:min-h-10 max-sm:[&_button]:min-w-10",
             )}
           >
-            <ButtonGroup aria-label="Tab layout" className="mr-1 shrink-0">
+            {/* The kit's ButtonGroup clips with overflow-hidden, which hid the Switcher popup (it has no
+                portal). Let it overflow and round the end controls instead: the first child clips itself,
+                the switcher trigger carries the right-hand radius. */}
+            <ButtonGroup
+              aria-label="Tab layout"
+              className="mr-1 shrink-0 overflow-visible [&>:first-child]:overflow-hidden [&>:first-child]:rounded-l-[var(--ph-radius)]"
+            >
               {/* Phones drop the direction toggles for the drawer trigger; the jump menu stays */}
               {isPhone ? (
                 <Dialog.Trigger asChild>
@@ -1079,7 +1126,7 @@ function App() {
                 shortcut={SWITCHER_SHORTCUT}
                 open={switcherOpen}
                 onOpenChange={setSwitcherOpen}
-                triggerClassName="size-9"
+                triggerClassName="size-9 rounded-r-[var(--ph-radius)]"
               />
             </ButtonGroup>
             <div className="mr-1 shrink-0">{newTabControl}</div>
@@ -1161,6 +1208,7 @@ function App() {
                 onPaste={handlePaste}
                 isExpanded={isExpanded}
                 editorId={`${editorId}-textarea`}
+                label={activePlugin.label}
               />
             )}
 
@@ -1207,6 +1255,7 @@ function App() {
                         kind={doc.kind}
                         documentId={doc.id}
                         onContentChange={(next) => handleDocumentContentChange(doc.id, next)}
+                        onTitleChange={(title) => handleRenameTab(doc.id, title)}
                       />
                     </Tabs.Panel>
                   ))}
@@ -1262,4 +1311,4 @@ function App() {
   )
 }
 
-export default App
+export default DocumentWorkspace

@@ -11,6 +11,7 @@ import { PenTool } from 'lucide-react'
 import type { DocumentTypePlugin, RendererProps } from '../types'
 import {
   EXCALIDRAW_EXPORT_MIME_TYPE,
+  isExcalidrawContentValid,
   looksLikeExcalidrawText,
 } from '@/lib/excalidraw-file'
 
@@ -45,11 +46,14 @@ const defaultExcalidrawContent = `{
 export const excalidrawPlugin: DocumentTypePlugin = {
   kind: 'excalidraw',
   label: 'Excalidraw',
+  chipCode: 'DRAW',
+  group: 'Diagrams',
   icon: PenTool,
   detect: looksLikeExcalidrawText,
   priority: 9,
   renderer: ExcalidrawRendererWrapper,
   layout: 'canvas',
+  canUseCanvas: isExcalidrawContentValid,
   fileExtensions: ['.excalidraw'],
   exportMimeType: EXCALIDRAW_EXPORT_MIME_TYPE,
   exportExtension: '.excalidraw',

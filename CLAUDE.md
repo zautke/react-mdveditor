@@ -14,8 +14,11 @@ Before saying a change is done, working or verified, follow
 5. Never merge a PR before the Copilot/Codex reviews have posted and been addressed.
 6. Every run reports all registered metrics (kb `projects/mdeditor/testing/metrics/mdeditor-test-metrics-registry`;
    M001 cold render time, bands 15/30/60 s, report-only) and appends them to each metric's ledger.
-7. Versions (org-wide): PATCH only on merge into `development` (BUILD → 0); MINOR when `development` merges into
-   `main`. A 100 % pass of the planned end-to-end + cross-concern battery will gate every merge into `main`.
+7. Versions (org-wide, kb `protocols/release/protocol-org-wide-branch-and-version-policy-development-and-main`):
+   `development` and `main` use exactly `MAJOR.MINOR.PATCH`. A merge into `development` bumps MINOR (PATCH → 0);
+   promoting `development` into `main` bumps MAJOR (MINOR, PATCH → 0). Release notes go in `CHANGELOG.md`
+   (no `changeset.md`); npm `package.json` versions are never four numbers. A 100 % pass of the planned
+   end-to-end + cross-concern battery will gate every merge into `main`.
 
 Unit tests, typecheck, curl and DOM/JS queries are preconditions, never proof. No Playwright.
 

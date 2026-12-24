@@ -1,38 +1,39 @@
 import { useMemo, useState } from 'react'
+import { ChevronRight, FileText, Folder } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { parseDirectoryTree, type TreeNode } from './directory-tree'
 
-function TreeRow({ node, depth }: { node: TreeNode; depth: number }) {
+function TreeRow({ node }: { node: TreeNode }) {
   const [open, setOpen] = useState(true)
   const hasChildren = node.children.length > 0
 
   return (
     <li className="list-none">
-      <div
-        className="group flex items-baseline gap-1.5 rounded px-1 py-px leading-relaxed hover:bg-black/5 dark:hover:bg-white/10"
-        style={{ paddingLeft: `${depth * 1.25}rem` }}
-      >
+      <div className="group flex items-center gap-1.5 whitespace-nowrap rounded px-1 py-px leading-relaxed hover:bg-accent">
         {hasChildren ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             aria-label={open ? `Collapse ${node.name}` : `Expand ${node.name}`}
             aria-expanded={open}
             onClick={() => setOpen(value => !value)}
-            className="inline-grid size-4 shrink-0 cursor-pointer place-items-center rounded text-[10px] text-foreground/50 hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+            className="size-6 shrink-0 text-muted-foreground"
           >
-            <span aria-hidden="true" className="transition-transform" style={{ transform: `rotate(${open ? 90 : 0}deg)` }}>▶</span>
-          </button>
+            <ChevronRight aria-hidden="true" size={14} className={open ? 'rotate-90' : ''} />
+          </Button>
         ) : (
-          <span className="inline-block size-4 shrink-0" aria-hidden="true" />
+          <span className="inline-block size-6 shrink-0" aria-hidden="true" />
         )}
-        <span aria-hidden="true" className="shrink-0 text-foreground/70">{node.isDir ? '📁' : '📄'}</span>
+        {node.isDir ? <Folder aria-hidden="true" size={14} className="shrink-0" /> : <FileText aria-hidden="true" size={14} className="shrink-0" />}
         <span className={node.isDir ? 'font-semibold text-foreground' : 'text-foreground/90'}>
           {node.name}{node.isDir ? '/' : ''}
         </span>
-        {node.comment && <span className="truncate pl-2 italic text-foreground/45"># {node.comment}</span>}
+        {node.comment && <span className="pl-2 italic text-muted-foreground"># {node.comment}</span>}
       </div>
-      {hasChildren && open && (
-        <ul className="m-0 p-0" style={{ marginLeft: `${depth * 1.25 + 0.45}rem`, borderLeft: '1px solid color-mix(in oklab, currentColor 18%, transparent)' }}>
-          {node.children.map(child => <TreeRow key={child.id} node={child} depth={depth + 1} />)}
+      {hasChildren && (
+        <ul hidden={!open} className="m-0 ml-4 border-l border-border p-0">
+          {node.children.map(child => <TreeRow key={child.id} node={child} />)}
         </ul>
       )}
     </li>
@@ -44,11 +45,13 @@ export function DirectoryTree({ source }: { source: string }) {
   if (!roots.length) return null
 
   return (
-    <figure className="directory-tree not-prose my-4 overflow-x-auto rounded-lg border border-foreground/15 bg-black/[0.03] px-4 py-3 font-mono text-[13px] dark:bg-white/[0.04]" data-directory-tree>
-      <ul aria-label="Directory structure" className="m-0 p-0">
-        {roots.map(root => <TreeRow key={root.id} node={root} depth={0} />)}
-      </ul>
-      <details className="mt-2 text-xs text-foreground/50">
+    <figure className="directory-tree not-prose my-4 rounded-lg border border-border bg-muted/30 px-4 py-3 font-mono text-sm" data-directory-tree>
+      <div role="region" aria-label="Directory structure" tabIndex={0} className="overflow-x-auto">
+        <ul className="m-0 w-max min-w-full p-0">
+          {roots.map(root => <TreeRow key={root.id} node={root} />)}
+        </ul>
+      </div>
+      <details className="mt-2 text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none">View source</summary>
         <pre className="mt-1 overflow-x-auto whitespace-pre">{source}</pre>
       </details>

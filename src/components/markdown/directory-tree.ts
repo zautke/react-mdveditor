@@ -7,7 +7,7 @@ export interface TreeNode {
 }
 
 const branchPattern = /^(\s*(?:│\s*)*)(├──|└──)\s*(.+)$/
-const invisibleCharacters = /[\u200B\u200C\u200D\uFEFF]/g
+const invisibleCharacters = /\u200B|\u200C|\u200D|\uFEFF/g
 
 export function parseDirectoryTree(source: string): TreeNode[] {
   const roots: TreeNode[] = []
@@ -29,9 +29,7 @@ export function parseDirectoryTree(source: string): TreeNode[] {
     const indent = raw.match(/^\s*/)?.[0].replace(/\t/g, '    ') ?? ''
     const depth = match
       ? Math.round(prefix!.length / 4) + 1
-      : roots.length === 0 && stack.length === 0
-        ? 0
-        : Math.max(1, Math.round(indent.length / 2) + 1)
+      : Math.round(indent.length / 2)
     const label = (match?.[3] ?? raw.trim()).trimEnd()
     const commentMatch = /^(.*?)\s{2,}(#|\/)\s*(.*)$/.exec(label)
     const name = (commentMatch?.[1] ?? label).trimEnd()
@@ -59,16 +57,27 @@ export function parseDirectoryTree(source: string): TreeNode[] {
 export function looksLikeDirectoryTree(source: string): boolean {
   const lines = source.trim().split(/\r?\n/).filter(line => line.trim())
   if (lines.length < 2) return false
-  const branchLines = lines.filter(line => /├──|└──/.test(line)).length
-  return branchLines >= Math.max(2, Math.floor(lines.length / 2))
+  const branchLines = lines.filter(line => branchPattern.test(line)).length
+  return branchLines >= Math.max(1, Math.floor(lines.length / 2))
 }
 
 export function sanitizeMarkdown(markdown: string): string {
+  let fence: { marker: string; length: number; repaired: boolean } | null = null
   return markdown
     .split('\n')
     .map(line => {
-      const repaired = line.replace(invisibleCharacters, '')
-      return /`{3,}/.test(repaired) ? repaired : line
+      const match = /^( {0,3})(`(?:(?:\u200B|\u200C|\u200D|\uFEFF)*`){2,}|~{3,})([^\r]*)(\r?)$/.exec(line)
+      if (!match) return line
+      const marker = match[2].replace(invisibleCharacters, '')
+      if (fence) {
+        if (marker !== match[2] && !fence.repaired) return line
+        if (marker[0] !== fence.marker || marker.length < fence.length || match[3].trim()) return line
+        fence = null
+      } else {
+        if (marker[0] === '`' && match[3].includes('`')) return line
+        fence = { marker: marker[0], length: marker.length, repaired: marker !== match[2] }
+      }
+      return match[1] + marker + match[3] + match[4]
     })
     .join('\n')
 }

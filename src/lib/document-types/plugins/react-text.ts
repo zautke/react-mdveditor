@@ -1,5 +1,8 @@
-/** True when source looks like a React component, ignoring Markdown code examples. */
+import { isHtmlText } from './html-text.ts' // explicit .ts: this file is also loaded by plain Node tests
+
+/** True when source looks like a React component, ignoring Markdown code examples and HTML documents. */
 export function isReactText(text: string): boolean {
+  if (isHtmlText(text)) return false
   let fenceMarker = ''
   let fenceLength = 0
   const source = text.split(/\r?\n/).filter((line) => {
@@ -13,10 +16,10 @@ export function isReactText(text: string): boolean {
     fenceMarker = open[1][0]
     fenceLength = open[1].length
     return false
-  }).join('\n')
+  }).join('\n').replace(/`[^`\n]*`/g, '') // also drop inline code spans
   if (!source.trim()) return false
 
-  const reactImportPattern = /import\s+.*from\s+['"]react['"]/
+  const reactImportPattern = /^import\s+.*from\s+['"]react['"]/m
   const anyImportPattern = /^import\s+/m
   const exportDefaultPattern = /export\s+default\s+(function|const|class|\(?.*?\)?\s*=>)/
   const pascalCaseJsxPattern = /<[A-Z][a-zA-Z0-9]+[\s/>]/

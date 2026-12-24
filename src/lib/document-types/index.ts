@@ -7,8 +7,9 @@
  */
 
 // Re-export public API
-export { documentTypeRegistry } from './registry'
-export type { DocumentTypePlugin, RendererProps } from './types'
+export { documentTypeRegistry, FALLBACK_KIND } from './registry'
+export { DOCUMENT_GROUPS } from './types'
+export type { DocumentGroup, DocumentTypePlugin, RendererProps } from './types'
 
 // ── Plugin registration ─────────────────────────────────────────────
 // Plugins are imported and registered here so the registry is ready

@@ -1,3 +1,6 @@
+# Fixed project name: compose otherwise names the project after the folder, so a run from a
+# worktree started a second project (and a second db-sidecar on the live DB).
+name: mdeditor
 services:
   frontend-prod:
     build:

@@ -118,7 +118,7 @@ const markdownComponents: Components = {
             />
         ) : (
             <code className={className} {...props}>
-                {sanitizeMarkdown(children)}
+                {children}
             </code>
         )
     },
@@ -160,7 +160,7 @@ function MarkdownRenderer({ children, className = '' }: MarkdownRendererProps) {
                 rehypePlugins={rehypePlugins}
                 components={markdownComponents}
             >
-                {children}
+                {sanitizeMarkdown(children)}
             </ReactMarkdown>
         </div>
     )

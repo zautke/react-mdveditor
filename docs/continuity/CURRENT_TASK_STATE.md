@@ -1,5 +1,99 @@
 # CURRENT TASK STATE
 
+## Resume — 2026-11-16 ~23:20Z: storage per-tab slots done; CSV + CM6 live gate running
+
+- **Branch.** `fix/doctype-plugin-hardening` at `13cbe38`, pushed, draft PR #8.
+- **Storage per-tab buffer slots: DONE.** Commits `53b56c0`, `b203c0d`, `b6af62b`, `8aa32a0`, `13cbe38`. Independent Opus review, four rounds (FAIL, FAIL, FAIL, PASS). Gates: tests 91/27/67, typecheck, lint, build.
+  - `src/lib/storage.ts`: one slot per tab (`mdeditor:pending:documents:<tab>`, changed documents only), foreign slots merged first, stale-slot merge after 10 s, close record instead of tombstones, slot `versions`, bounded re-merge on a 409.
+  - `src/lib/adopt-merged.ts` (new) + `DocumentWorkspace.tsx`: a published merge is adopted per document; unsaved typing is kept.
+  - Reviewer's repro scripts: `C:\Users\me\AppData\Local\Temp\storage-review\` (temp; the cases that matter are unit tests now).
+  - Residual, unproven: Chromium's 64 KiB beacon limit (a close always leaves a slot; the design relies on the stale-slot merge); copy ids use `Date.now()`.
+- **Containers.** All run this worktree at `13cbe38`, except frontend-dev while the live gate runs (emp worktree; the agent restores it here).
+- **Why frontend-dev kept reverting to main: found.** The `DockerWatchdog` task runs `compose up -d` with the stack files in `C:\Users\me\.agents\local\docker-watchdog.json` after each Docker Desktop restart; they pointed at the main checkout. Now they point at this worktree (backup `docker-watchdog.json.bak-2026-11-16-pre-pr8`). **At release: point them back at `C:\Users\me\dev\mdeditor`.** Docker Desktop restarted 4 times on 2026-11-15/16; kb incident `INC-2026-11-009` (SEV-5, RES-2, wedge cause unknown).
+- **Data.** Byte-identical to `baseline-4266.json` (U+FFFD 8249) after the deploy.
+- **Running.** Agent `empirical-live-csv-cm6-2` (live-qa, opus), run `r2026-11-16-empirical-live-csv-cm6`: CSV + CM6 acceptance and the two-tab storage proof on 5250 from worktree `emp-live-csv-cm6` (`13cbe38` + uncommitted plugin files), then cleanup, active doc back to `merlyn-astra#5`, restore of frontend-dev to this worktree, run.md, ledger.
+- **Then.** Review round 13 (bar 90), verbatim kb copy of the spec and the two deprecations, release 1.1.0 (CHANGELOG, bots, merge, close PR #7, rebuild all 3 from main, watchdog back to main, cold-load check, INC-2026-11-10 to RES-4/5), user priorities 2 and 3.
+## Resume — 2026-11-16: session 02c8a0e9 paused (subagents hit usage limit 2026-11-12 ~02:01Z)
+
+- **Branch.** `fix/doctype-plugin-hardening` at `5114862`, pushed, draft PR #8.
+- **Containers (lead-verified 2026-11-16).** db-sidecar, frontend-prod and frontend-dev all run this worktree.
+  - frontend-dev was found running from the MAIN checkout. It had been recreated ~20 h earlier; the cause was not verified.
+  - The old client was refused by the sidecar's 426 gate: no data harm, but 5250 could not save.
+  - The lead rebuilt frontend-dev from this worktree on 2026-11-16. Served `storage.ts` contains `docLaneBusy`.
+  - Rule unchanged: never rebuild any of the three from main before PR #8 merges.
+- **Data.** Rev 4418, byte-identical to `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json` (U+FFFD 8249). The INC-2026-11-10 restore holds (RES-3).
+  - Active doc is `doc-1783801804080-1`; it must go back to `doc-1793256858478-5` ("merlyn-astra#5") by UI (Ctrl+K).
+- **IN FLIGHT 1: storage per-tab buffer slots.** The fix is not written yet. An Opus review of `a7ec4c3` found two defects:
+  - **(🔴, reproduced)** One shared `mdeditor:pending:documents` slot means a closed tab's last edit is lost when another tab is open. The owner key stops clearing, not overwriting. Repro: `repro-close-tab.mjs` (in the tools folder below); copy it into `storage.test.mjs`.
+  - **(🟡)** An online delete is resurrected by a 409 merge.
+  - **Design** (agreed, to implement in `src/lib/storage.ts`):
+    - Per-tab keys `pending:documents:<TAB_ID>` and `pending:dirtyIds:<TAB_ID>`; each tab writes and clears only its own.
+    - Foreign slots (closed tabs, previous loads, the legacy shared key) are merged with the same three-way rule, foreign first and own last. A foreign slot is deleted only if it is unchanged since it was read.
+    - Live tabs merge on the `storage` event for a new `pending:documents:*` key.
+    - Three-way delete: an id in the base, missing from the own list, with the server copy equal to the base, is dropped.
+    - `OWNER_KEY` is removed.
+  - TDD first. Repro scripts (durable) are in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\tools\`. They import the worktree `storage.ts` by absolute URL: `repro-overlap2.mjs`, `repro-resurrect.mjs`, `repro-reconcile-409-heal.mjs`, `repro-close-tab.mjs`. Tests are currently 34/34; full gates are green at `5114862`.
+- **IN FLIGHT 2: empirical live gate, CSV + CM6** (`r2026-11-12-empirical-live-csv-cm6`, agent stopped by the usage limit).
+  - Worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-csv-cm6`: `959774b` + `f5f0b09` (cherry-pick of `a7ec4c3`) + uncommitted plugin files. A durable copy is in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\emp-live-csv-cm6-files\`.
+  - Plugin gates were all green (test:preview 83/83, build, parity, sanctioned-edits). The live run was blocked by the storage self-race, which is now fixed in `5114862` and NOT yet cherry-picked.
+  - Evidence: `docs/browser-runs/2026-11-12-empirical-live-csv-cm6/` (60 files, no run.md yet; durable mirror under `session-02c8a0e9\browser-runs\`). No ledger block yet.
+  - Next: finish the per-tab fix, cherry-pick `5114862` plus that fix into the emp worktree, swap, run the live CSV + CM6 acceptance with TWO tabs, restore to THIS worktree (lead override), then write run.md and the ledger.
+- **Then.** Review round 13 (rounds 10–12: 85/88/80 → 88/88/85 → 86/88/88), the verbatim kb copy of the spec, the release (1.1.0 plus CHANGELOG, bots, merge), and close PR #7 on merge (user-approved). After the merge, rebuild all 3 containers from main and re-run the cold-load check to move INC-2026-11-10 to RES-4/5. Then user priorities 2 and 3.
+- **Spec doc follow-up.** Reviewers asked that the step 3 "restore to main" in § 7.10 note that a pending fix may require restoring to another checkout. That is optional.
+
+## Resume — 2026-11-12 ~01:30Z: session 02c8a0e9 continued
+
+- **Containers.** db-sidecar, frontend-dev and frontend-prod (5200) all run this worktree (last deploy at `b894425`). Do NOT rebuild any of them from the main checkout before PR #8 merges. The old client replays stale localStorage buffers, and it reverted the incident restore twice. After the merge, rebuild all three from main.
+- **Data.** The INC-2026-11-10 restore (user chose option a) holds at rev 4306, U+FFFD 8249. Byte-exact baseline: `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\baseline-4266.json`. Compare tool: `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\tools\dbcmp.mjs`.
+- **Doc-5** renamed to `merlyn-astra#5` (user's decision). The 15 test docs are deleted.
+- **New fixes this resume.**
+  - `40548a5`, `2b2e069`: storage three-way merge (only edited docs win; conflict means a "(local copy)"; no resurrection; overlapping saves).
+  - `70e6fa0`: sidecar 426 for clients without storage protocol 2.
+  - `60418ba`: recovery stash in IndexedDB.
+  - `b894425`: nginx body cap lifted; prod had never been able to save.
+  - `e026574`: compose `name: mdeditor`.
+- **Spec review.** Rounds 10/11/12 scored 85/88/80, 88/88/85 and 86/88/88; latest fixes are in `ead9bf0`. Next: an empirical live gate for CSV + CM6 (the residual every reviewer names), then round 13. Its restore target is this worktree, not main.
+- **Then.** Verbatim kb copy of the spec, the release (1.1.0, CHANGELOG, bots, merge), close PR #7 on merge (user approved), and user priorities 2 and 3.
+- **Evidence.** `docs/browser-runs/2026-11-11-cleanup`, `2026-11-12-utf8-save-roundtrip`: run.md committed; PNGs mirrored in kb `projects/mdeditor/testing/browser-runs/` (user decision: screenshots in kb, not git).
+
+## Resume — 2026-11-11: DocType Plugin API v2 (session 02c8a0e9, stopped by the user)
+
+- **Worktree and branch.** The worktree is `C:\Users\me\dev\mdeditor-worktrees\doctype-plugin-hardening`, branch `fix/doctype-plugin-hardening`, draft PR #8. Everything is pushed.
+  - The last spec commit is `b17e16e`. The last code commit is `489489e`. The docs-only commit `d0142f4` comes after both.
+  - PR #7 (`docs/doctype-plugin-public-api`) is superseded and still open. Closing it is the user's call.
+- **Plan.** `docs/superpowers/plans/2026-11-10-doctype-plugin-api-v2.md`. The handoff, session hub and respawn briefs are in kb under `projects/mdeditor/sessions/` (2026-11-10/11 notes).
+- **Done.**
+  - Contract v2 (types, registry, host): there are zero kind literals in the host. The host is renamed to `src/app/DocumentWorkspace.tsx`.
+  - Fixed: detection false positives, the Ctrl+K clip, the `mde` CLI, the stale-tab flush, and the db-sidecar per-chunk UTF-8 decode (`e7528b1`).
+  - Spec v2.0.0 has 5 worked examples, all verified literally: 101/101 tests and every gate green.
+  - The live battery a–k passed 11/11 with data byte-identical.
+- **Review.** The user's bar is ≥90 per reviewer. The last round (9) scored 86/92/85. The weakest type is PlantUML, because its live render has not been proven end to end.
+- **Containers.**
+  - `frontend-dev` runs from the MAIN checkout, with old UI code.
+  - The db-sidecar runs the UTF-8 fix, built from the worktree. Do NOT rebuild the db-sidecar from the main checkout before the PR merges, or the corruption bug comes back.
+- **Incident INC-2026-11-10 (kb `incident/`).** Pre-existing U+FFFD corruption exists in user docs. The fix is deployed; restore awaits the user's choice.
+  - Artifacts (durable): `C:\Users\me\AppData\Local\mdeditor\incidents\INC-2026-11-10\`, including `restore-docs.mjs` (dry-run by default) and `reconstructed.json`.
+- **Leftovers.**
+  - 15 test docs from the final replay sit in the DB ("Uml-68" is already gone). Their ids are in `docs/browser-runs/2026-11-10-doctype-contract-v2-final/stale/`.
+  - Scratch files are saved durably in `C:\Users\me\AppData\Local\mdeditor\session-02c8a0e9\`.
+  - The worktree `C:\Users\me\dev\mdeditor-worktrees\emp-live-plantuml` still exists.
+  - The active doc was not restored.
+  - Doc `doc-1793256858478-5` title: "05-layered" vs "merlyn-astra#5" is the user's decision.
+- **Next, in order.**
+  1. Clean up the leftovers.
+  2. Run the empirical live PlantUML gate.
+  3. Review rounds until every reviewer is ≥90.
+  4. Write the verbatim kb copy of the spec and deprecate the old spec notes.
+  5. The user decides the restore.
+  6. Release: bump to 1.1.0, add the CHANGELOG entry, triage the bots, merge PR #8.
+  7. The user's priorities 2 and 3: the directory-tree renderer, then the release-format cleanup.
+- **Rules learned this session.**
+  - Byte-exact data checks (SHA plus U+FFFD count per doc), never ASCII.
+  - Use `docker compose -p mdeditor` on every command.
+  - The container has no source mounts: rebuild after every edit.
+  - Close every QA tab you open.
+  - Agent shells do not keep variables between calls.
+
 ## Resume — 2026-10-28: development integrated and exercised
 
 - Root checkout: `C:\Users\me\dev\mdeditor`, `development`.
